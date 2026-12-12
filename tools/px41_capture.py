@@ -1,10 +1,9 @@
 """Capture a PX-41CX DUMP as raw bytes and report what arrived (#87, step 7.1).
 
-The PX-41CX's USB-serial port exists only while the calculator is on and its
-COM menu item is selected, so this script first waits for the port to appear,
-then opens it at 115200 8N1 and records every byte exactly as received, with
-the time each chunk arrived. Start it, select COM on the calculator, wait for
-"Port open", then choose DUMP.
+The script waits for the PX-41CX's USB-serial port to appear (it is there
+whenever the calculator is plugged in), then opens it at 115200 8N1 and
+records every byte exactly as received, with the time each chunk arrived.
+Start it, wait for "Port open", then choose COM, DUMP on the calculator.
 
 It stops a few seconds after the closing EOF line, when the port vanishes, or
 on Ctrl-C, and writes into the output folder (default src/scratch/px41/,
@@ -17,10 +16,8 @@ which is gitignored):
     <stamp>[_label].report.txt  line endings, control characters, spacing,
                                 header/EOF, timing gaps (also printed)
 
-DTR and RTS are held low by default. On Linux the kernel raises both for a
-moment when the port opens (unless HUPCL was cleared beforehand), before
-pyserial lowers them; --dtr and --rts let you test whether either line
-resets the calculator.
+DTR and RTS are held low by default; --dtr and --rts set them high. On a
+real PX-41CX no combination resets the calculator (#87).
 
 Usage (from the repository root):
 
@@ -67,7 +64,7 @@ def find_port(explicit):
 
 def wait_for_port(explicit, timeout):
     want = explicit or "a %04X:%04X device" % PX41_USB_ID
-    print(f"Waiting for {want}. Turn the calculator on and select COM.", flush=True)
+    print(f"Waiting for {want}. Plug the calculator in.", flush=True)
     deadline = None if timeout is None else time.monotonic() + timeout
     while True:
         port = find_port(explicit)
@@ -289,7 +286,7 @@ def main(argv=None):
         return 1
     lines_before = modem_lines(ser)
     print(
-        f"Port open: {port}. Choose DUMP on the calculator (Ctrl-C to stop).",
+        f"Port open: {port}. Choose COM, DUMP on the calculator (Ctrl-C to stop).",
         flush=True,
     )
 
