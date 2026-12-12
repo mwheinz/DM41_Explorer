@@ -1,0 +1,339 @@
+"""Capture a PX-41CX DUMP as raw bytes and report what arrived (#87, step 7.1).
+
+The PX-41CX's USB-serial port exists only while the calculator is on and its
+COM menu item is selected, so this script first waits for the port to appear,
+then opens it at 115200 8N1 and records every byte exactly as received, with
+the time each chunk arrived. Start it, select COM on the calculator, wait for
+"Port open", then choose DUMP.
+
+It stops a few seconds after the closing EOF line, when the port vanishes, or
+on Ctrl-C, and writes into the output folder (default src/scratch/px41/,
+which is gitignored):
+
+    <stamp>[_label].raw         every byte received, unchanged
+    <stamp>[_label].px41        the bytes from the PX41 line through the EOF
+                                line, unchanged, for opening in the app
+    <stamp>[_label].timing.tsv  one row per read: time, offset, length
+    <stamp>[_label].report.txt  line endings, control characters, spacing,
+                                header/EOF, timing gaps (also printed)
+
+DTR and RTS are held low by default. On Linux the kernel raises both for a
+moment when the port opens (unless HUPCL was cleared beforehand), before
+pyserial lowers them; --dtr and --rts let you test whether either line
+resets the calculator.
+
+Usage (from the repository root):
+
+    dm41-venv/bin/python tools/px41_capture.py [--port /dev/ttyUSB0] [--label after_memory_lost]
+"""
+
+import argparse
+import datetime
+import os
+import re
+import sys
+import time
+from collections import Counter
+from pathlib import Path
+
+import serial
+from serial.tools import list_ports
+
+BAUD = 115200
+PX41_USB_ID = (0x1A86, 0x7522)  # WCH CH340 variant used by the PX-41CX
+DEFAULT_OUT = Path(__file__).resolve().parent.parent / "src" / "scratch" / "px41"
+
+# A line that is exactly "EOF" or "PX41", whatever line ending follows it
+# (or none, if it is the last thing received).
+EOF_LINE = re.compile(rb"(?:^|[\r\n])EOF(?:\r\n|\n|\r|\Z)")
+PX41_LINE = re.compile(rb"(?:^|[\r\n])PX41(?:\r\n|\n|\r|\Z)")
+
+
+def line_start(data, match):
+    """Offset of the matched line's first character (skipping the newline)."""
+    pos = match.start()
+    return pos if data[pos : pos + 1] not in (b"\r", b"\n") else pos + 1
+
+
+def find_port(explicit):
+    """Return the port path if it exists now, else None."""
+    if explicit:
+        return explicit if os.path.exists(explicit) else None
+    for p in list_ports.comports():
+        if (p.vid, p.pid) == PX41_USB_ID:
+            return p.device
+    return None
+
+
+def wait_for_port(explicit, timeout):
+    want = explicit or "a %04X:%04X device" % PX41_USB_ID
+    print(f"Waiting for {want}. Turn the calculator on and select COM.", flush=True)
+    deadline = None if timeout is None else time.monotonic() + timeout
+    while True:
+        port = find_port(explicit)
+        if port:
+            return port
+        if deadline is not None and time.monotonic() > deadline:
+            return None
+        time.sleep(0.2)
+
+
+def open_port(path, dtr, rts):
+    ser = serial.Serial()
+    ser.port = path
+    ser.baudrate = BAUD
+    ser.bytesize = serial.EIGHTBITS
+    ser.parity = serial.PARITY_NONE
+    ser.stopbits = serial.STOPBITS_ONE
+    ser.xonxoff = False
+    ser.rtscts = False
+    ser.dsrdtr = False
+    ser.timeout = 0.05
+    # Set before open() so pyserial applies them as soon as the port opens.
+    ser.dtr = dtr
+    ser.rts = rts
+    ser.open()
+    return ser
+
+
+def modem_lines(ser):
+    try:
+        return (
+            f"CTS={int(ser.cts)} DSR={int(ser.dsr)} RI={int(ser.ri)} CD={int(ser.cd)}"
+        )
+    except (OSError, serial.SerialException) as exc:
+        return f"(could not read modem lines: {exc})"
+
+
+def capture(ser, idle_after_eof, max_seconds):
+    """Read until EOF + idle, port loss, max_seconds or Ctrl-C.
+
+    Returns (data, chunks, end_reason) where chunks is a list of
+    (seconds_since_open, offset, length).
+    """
+    data = bytearray()
+    chunks = []
+    t_open = time.monotonic()
+    eof_seen_at = None
+    last_report = 0
+    try:
+        while True:
+            now = time.monotonic()
+            if max_seconds is not None and now - t_open > max_seconds:
+                return bytes(data), chunks, f"stopped after --max-seconds {max_seconds}"
+            if eof_seen_at is not None and now - eof_seen_at > idle_after_eof:
+                if not chunks or now - (t_open + chunks[-1][0]) > idle_after_eof:
+                    return bytes(data), chunks, "EOF line seen, then idle"
+            try:
+                chunk = ser.read(4096)
+            except serial.SerialException as exc:
+                return bytes(data), chunks, f"port lost: {exc}"
+            if not chunk:
+                continue
+            chunks.append((time.monotonic() - t_open, len(data), len(chunk)))
+            data += chunk
+            if eof_seen_at is None and EOF_LINE.search(data):
+                eof_seen_at = time.monotonic()
+                print("\nEOF line received; waiting for anything after it...")
+            if len(data) - last_report >= 256 or eof_seen_at:
+                last_report = len(data)
+                print(f"\r{len(data)} bytes", end="", flush=True)
+    except KeyboardInterrupt:
+        return bytes(data), chunks, "Ctrl-C"
+
+
+def split_lines(data):
+    """Split on CRLF, LF or CR, keeping no endings."""
+    return re.split(rb"\r\n|\n|\r", data)
+
+
+def dump_slice(data):
+    """Bytes from the PX41 line through the EOF line, or None."""
+    start = PX41_LINE.search(data)
+    if not start:
+        return None
+    begin = line_start(data, start)
+    end = EOF_LINE.search(data, begin)
+    if not end:
+        return None
+    return data[begin : end.end()]
+
+
+def analyze(data, chunks, end_reason, port, dtr, rts, lines_before, lines_after):
+    out = []
+    w = out.append
+    w(
+        f"Port: {port}  {BAUD} 8N1  DTR={'high' if dtr else 'low'} RTS={'high' if rts else 'low'}"
+    )
+    w(f"Modem lines after open: {lines_before}")
+    w(f"Modem lines at end:     {lines_after}")
+    w(f"Ended: {end_reason}")
+    w(f"Bytes received: {len(data)} in {len(chunks)} reads")
+    if not data:
+        return out
+
+    crlf = data.count(b"\r\n")
+    lf = data.count(b"\n") - crlf
+    cr = data.count(b"\r") - crlf
+    w(f"Line endings: CRLF={crlf}  bare LF={lf}  bare CR={cr}")
+
+    ctrl = Counter(b for b in data if (b < 0x20 and b not in (0x0A, 0x0D)) or b == 0x7F)
+    w(
+        "Other control bytes: "
+        + (", ".join(f"0x{b:02X} x{n}" for b, n in sorted(ctrl.items())) or "none")
+    )
+    high = sum(1 for b in data if b >= 0x80)
+    w(f"Bytes >= 0x80: {high}")
+
+    hdr = PX41_LINE.search(data)
+    if hdr:
+        pos = line_start(data, hdr)
+        w(
+            f"PX41 header line at byte {pos} ({pos} bytes before it: {data[:pos][:60]!r})"
+        )
+    else:
+        w("PX41 header line: not found")
+    eof = EOF_LINE.search(data)
+    if eof:
+        after = data[eof.end() :]
+        w(
+            f"EOF line ends at byte {eof.end()}; {len(after)} bytes after it: {after[:60]!r}"
+        )
+    else:
+        w("EOF line: not found")
+
+    lines = split_lines(data)
+    w(f"Lines: {len(lines)} (empty: {sum(1 for x in lines if not x)})")
+    w(f"First line: {lines[0][:80]!r}")
+    last = next((x for x in reversed(lines) if x), b"")
+    w(f"Last non-empty line: {last[:80]!r}")
+    trailing = [i for i, x in enumerate(lines) if x.endswith(b" ")]
+    w(
+        f"Lines with trailing spaces: {len(trailing)}"
+        + (
+            f" (first at line {trailing[0] + 1}: {lines[trailing[0]][-20:]!r})"
+            if trailing
+            else ""
+        )
+    )
+    tabs = sum(x.count(b"\t") for x in lines)
+    w(f"Tabs: {tabs}")
+    runs = Counter(len(m) for x in lines for m in re.findall(rb"(?<=\S) +(?=\S)", x))
+    w(
+        "Space runs between fields: "
+        + (", ".join(f"{k} space(s) x{n}" for k, n in sorted(runs.items())) or "none")
+    )
+
+    first_t, last_t = chunks[0][0], chunks[-1][0]
+    w(f"First byte {first_t:.3f} s after open; last byte {last_t:.3f} s after open")
+    span = last_t - first_t
+    if span > 0:
+        w(
+            f"Transfer: {span:.3f} s, {len(data) * 10 / span:.0f} baud effective (line rate {BAUD})"
+        )
+    gaps = sorted(
+        (
+            (chunks[i][0] - chunks[i - 1][0], chunks[i][1])
+            for i in range(1, len(chunks))
+        ),
+        reverse=True,
+    )[:5]
+    if gaps:
+        w("Longest gaps between reads:")
+        for gap, offset in gaps:
+            line_no = data[:offset].count(b"\n") + 1
+            w(f"  {gap * 1000:8.1f} ms before byte {offset} (around line {line_no})")
+    return out
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument(
+        "--port", help="serial port path (default: find %04X:%04X)" % PX41_USB_ID
+    )
+    ap.add_argument("--out", type=Path, default=DEFAULT_OUT, help="output folder")
+    ap.add_argument(
+        "--label", default="", help="added to the file names, e.g. after_memory_lost"
+    )
+    ap.add_argument(
+        "--wait",
+        type=float,
+        default=None,
+        help="give up if the port has not appeared after this many seconds",
+    )
+    ap.add_argument(
+        "--idle",
+        type=float,
+        default=3.0,
+        help="seconds of quiet after EOF before stopping (default 3)",
+    )
+    ap.add_argument(
+        "--max-seconds",
+        type=float,
+        default=None,
+        help="stop after this long whatever arrives",
+    )
+    ap.add_argument("--dtr", choices=("low", "high"), default="low")
+    ap.add_argument("--rts", choices=("low", "high"), default="low")
+    args = ap.parse_args(argv)
+
+    port = wait_for_port(args.port, args.wait)
+    if not port:
+        print("The port did not appear.", file=sys.stderr)
+        return 1
+    dtr, rts = args.dtr == "high", args.rts == "high"
+    try:
+        ser = open_port(port, dtr, rts)
+    except (OSError, serial.SerialException) as exc:
+        print(f"Could not open {port}: {exc}", file=sys.stderr)
+        return 1
+    lines_before = modem_lines(ser)
+    print(
+        f"Port open: {port}. Choose DUMP on the calculator (Ctrl-C to stop).",
+        flush=True,
+    )
+
+    stamp = datetime.datetime.now().strftime("%Y-%m-%d_%H%M%S")
+    data, chunks, end_reason = capture(ser, args.idle, args.max_seconds)
+    print()
+    lines_after = (
+        modem_lines(ser) if not end_reason.startswith("port lost") else "(port gone)"
+    )
+    try:
+        ser.close()
+    except (OSError, serial.SerialException):
+        pass
+
+    report = analyze(
+        data, chunks, end_reason, port, dtr, rts, lines_before, lines_after
+    )
+    print("\n".join(report))
+    if not data:
+        print("Nothing received; no files written.")
+        return 1
+
+    args.out.mkdir(parents=True, exist_ok=True)
+    base = stamp + (f"_{args.label}" if args.label else "")
+
+    def path(ext):
+        return args.out / f"{base}{ext}"
+
+    path(".raw").write_bytes(data)
+    timing = "seconds_since_open\toffset\tlength\n" + "".join(
+        f"{t:.6f}\t{off}\t{n}\n" for t, off, n in chunks
+    )
+    path(".timing.tsv").write_text(timing)
+    path(".report.txt").write_text("\n".join(report) + "\n")
+    written = [path(".raw"), path(".timing.tsv"), path(".report.txt")]
+    dump = dump_slice(data)
+    if dump is not None:
+        path(".px41").write_bytes(dump)
+        written.append(path(".px41"))
+    print("Wrote:")
+    for p in written:
+        print(f"  {p}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
