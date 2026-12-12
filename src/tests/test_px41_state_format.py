@@ -37,8 +37,8 @@ def _as_dm41(text):
 
 
 def test_there_are_fixtures():
-    assert len(PX41_FIXTURES) == 15
-    assert len(DEVICE_LAYOUT) == 12
+    assert len(PX41_FIXTURES) == 16
+    assert len(DEVICE_LAYOUT) == 13
 
 
 @pytest.mark.parametrize("path", PX41_FIXTURES, ids=_ids(PX41_FIXTURES))
