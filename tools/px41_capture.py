@@ -23,12 +23,20 @@ its registers with another dump, e.g. one taken just before, to make sure
 two dumps agree. The exit status is 0 if all is well, 2 if the dump is
 invalid or incomplete, and 3 if it differs from --compare.
 
+--repeat N takes N dumps in a row, to measure how often the link loses
+bytes: choose COM, DUMP for each when asked. Each dump gets its own files
+(the label ends in _01, _02, ...), and each is compared with --compare or,
+without it, with the first valid dump of the series. A tally at the end,
+also written to <stamp>[_label].tally.txt, counts the good and bad dumps.
+The exit status is 0 only if every dump was good.
+
 DTR and RTS are held low by default; --dtr and --rts set them high. On a
 real PX-41CX no combination resets the calculator (#87).
 
 Usage (from the repository root):
 
     dm41-venv/bin/python tools/px41_capture.py [--port /dev/ttyUSB0] [--label after_memory_lost]
+    dm41-venv/bin/python tools/px41_capture.py --repeat 20 --label loss-xhci [--compare FILE]
 """
 
 import argparse
@@ -72,6 +80,9 @@ def find_port(explicit):
 
 
 def wait_for_port(explicit, timeout):
+    port = find_port(explicit)
+    if port:
+        return port
     want = explicit or "a %04X:%04X device" % PX41_USB_ID
     print(f"Waiting for {want}. Plug the calculator in.", flush=True)
     deadline = None if timeout is None else time.monotonic() + timeout
@@ -284,9 +295,17 @@ def main(argv=None):
         type=Path,
         help="another dump whose registers this one must match",
     )
+    ap.add_argument(
+        "--repeat",
+        type=int,
+        default=1,
+        help="take this many dumps in a row and tally how many were good",
+    )
     ap.add_argument("--dtr", choices=("low", "high"), default="low")
     ap.add_argument("--rts", choices=("low", "high"), default="low")
     args = ap.parse_args(argv)
+    if args.repeat < 1:
+        ap.error("--repeat must be at least 1")
 
     reference = None
     if args.compare:
@@ -296,16 +315,75 @@ def main(argv=None):
             print(reference.summary(), file=sys.stderr)
             return 2
 
+    if args.repeat == 1:
+        status, _ = capture_one(args, reference, args.compare, args.label)
+        return 1 if status is None else status
+    return capture_series(args, reference)
+
+
+# What each status means in a tally; 1 is "nothing usable arrived".
+OUTCOMES = {
+    0: "good",
+    1: "nothing received",
+    2: "invalid or incomplete (bytes lost)",
+    3: "valid, but registers differ",
+}
+
+
+def capture_series(args, reference):
+    """Take --repeat dumps; print and write a tally. Returns the exit status."""
+    reference_path = args.compare
+    stamp = datetime.datetime.now().strftime("%Y-%m-%d_%H%M%S")
+    results = []
+    for number in range(1, args.repeat + 1):
+        print(f"\n===== Dump {number} of {args.repeat} =====")
+        label = f"{args.label}_{number:02d}" if args.label else f"{number:02d}"
+        status, check = capture_one(args, reference, reference_path, label)
+        if status is None:  # Ctrl-C or the port did not come back
+            print("Series stopped.")
+            break
+        results.append(status)
+        if reference is None and check is not None and check.ok:
+            reference, reference_path = check, f"dump {number} of this series"
+            print(f"Dump {number} is the reference for the rest of the series.")
+        good = results.count(0)
+        print(f"So far: {good} of {len(results)} good.")
+    tally = [
+        f"Series of {args.repeat} dumps"
+        + (f" ({args.label})" if args.label else "")
+        + f", {len(results)} taken, compared with "
+        + (str(args.compare) if args.compare else "the first valid dump"),
+    ]
+    for code, meaning in OUTCOMES.items():
+        tally.append(f"  {results.count(code):3}  {meaning}")
+    if results:
+        bad = [i for i, code in enumerate(results, 1) if code != 0]
+        tally.append("  bad dumps: " + (", ".join(map(str, bad)) if bad else "none"))
+    print("\n" + "\n".join(tally))
+    if results:
+        args.out.mkdir(parents=True, exist_ok=True)
+        name = stamp + (f"_{args.label}" if args.label else "") + ".tally.txt"
+        (args.out / name).write_text("\n".join(tally) + "\n")
+        print(f"Wrote {args.out / name}")
+    all_good = results and len(results) == args.repeat and set(results) == {0}
+    return 0 if all_good else 2
+
+
+def capture_one(args, reference, reference_path, label):
+    """Wait for, capture, check and save one dump.
+
+    Returns (status, check): the exit status for this dump (None if stopped
+    by Ctrl-C or the port never appeared) and its DumpCheck (or None)."""
     port = wait_for_port(args.port, args.wait)
     if not port:
         print("The port did not appear.", file=sys.stderr)
-        return 1
+        return None, None
     dtr, rts = args.dtr == "high", args.rts == "high"
     try:
         ser = open_port(port, dtr, rts)
     except (OSError, serial.SerialException) as exc:
         print(f"Could not open {port}: {exc}", file=sys.stderr)
-        return 1
+        return None, None
     lines_before = modem_lines(ser)
     print(
         f"Port open: {port}. Choose COM, DUMP on the calculator (Ctrl-C to stop).",
@@ -326,15 +404,20 @@ def main(argv=None):
     report = analyze(
         data, chunks, end_reason, port, dtr, rts, lines_before, lines_after
     )
-    status, check_lines = verify(data, reference, args.compare)
+    status, check_lines = verify(data, reference, reference_path)
     report += check_lines
-    print("\n".join(report))
+    if args.repeat == 1:
+        print("\n".join(report))
+    else:
+        print("\n".join(line for line in check_lines if line))
     if not data:
         print("Nothing received; no files written.")
-        return 1
+        return (None if end_reason == "Ctrl-C" else 1), None
+    if end_reason == "Ctrl-C" and status != 0:
+        print("Stopped with Ctrl-C before a complete dump arrived.")
 
     args.out.mkdir(parents=True, exist_ok=True)
-    base = stamp + (f"_{args.label}" if args.label else "")
+    base = stamp + (f"_{label}" if label else "")
 
     def path(ext):
         return args.out / f"{base}{ext}"
@@ -347,13 +430,20 @@ def main(argv=None):
     path(".report.txt").write_text("\n".join(report) + "\n")
     written = [path(".raw"), path(".timing.tsv"), path(".report.txt")]
     dump = dump_slice(data)
+    check = None
     if dump is not None:
         path(".px41").write_bytes(dump)
         written.append(path(".px41"))
-    print("Wrote:")
-    for p in written:
-        print(f"  {p}")
-    return status
+        check = check_dump(dump)
+    if args.repeat == 1:
+        print("Wrote:")
+        for p in written:
+            print(f"  {p}")
+    else:
+        print(f"Wrote {base}.*")
+    if end_reason == "Ctrl-C" and status != 0:
+        return None, check
+    return status, check
 
 
 def verify(data, reference=None, reference_path=None):
