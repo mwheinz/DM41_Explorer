@@ -94,6 +94,59 @@ def test_the_dumps_with_upper_extended_memory_fit_it(name):
     ), findings
 
 
+KNOWN_STATE = DATA_DIR / "px41cx_known_state.px41"
+
+
+def test_the_known_state_dump_fits_it():
+    """A dump from a real PX-41CX, using only its built-in ROMs (#87)."""
+    memory = Memory.from_file(KNOWN_STATE, profile=PX41CX)
+    assert check_profile_fit(memory, PX41CX) == []
+
+
+def test_the_known_state_dump_holds_what_was_set_up_on_the_calculator():
+    """Checked against the PX-41CX the dump came from (#87, step 7.2)."""
+    memory = Memory.from_file(KNOWN_STATE, profile=PX41CX)
+
+    programs = memory.programs.list_programs()
+    assert [[label.name for label in p.labels] for p in programs] == [
+        ["XMBCD"],
+        ["XMALPHA"],
+        ["PURXM"],
+    ]
+    assert memory.data_memory.count == 128
+
+    # Programs are assigned in their global labels, functions in the
+    # key-assignment registers.
+    for key, name in ((11, "XMBCD"), (12, "XMALPHA"), (13, "PURXM")):
+        assert memory.programs.get_program_for_key(key, False).name == name
+    assignments = memory.key_assignments.list_assignments()
+    assert sorted((a.key_number, a.shifted, a.name) for a in assignments) == [
+        (14, False, "XYZALM"),
+        (15, False, "CLOCK"),
+    ]
+
+    alarms = memory.alarms.list_alarms()
+    assert [(a.alarm_type, a.text) for a in alarms] == [
+        ("message", "QUICK"),
+        ("message", "MESSAGE"),
+        ("control", "PURXM"),
+    ]
+
+
+def test_the_known_state_dump_fills_all_three_extended_memory_regions():
+    """XM files fill the DM41X's three regions, and one file is split
+    between the second and third (#87)."""
+    memory = Memory.from_file(KNOWN_STATE, profile=PX41CX)
+    files = memory.extended_memory.list_files()
+    assert len(files) == 57
+    assert sum(f.type_label == "ASCII" for f in files) == 4
+    assert sum(f.type_label == "Data" for f in files) == 53
+    for low, high in PX41CX.xm_regions:
+        assert any(low <= f.data_start <= high for f in files), hex(low)
+    split = [f for f in files if f.spans_regions]
+    assert [f.name.strip() for f in split] == ["XM39."]
+
+
 def test_a_px41_header_names_the_px41cx_mode():
     assert DeviceMode.that_wrote("PX41") is DeviceMode.PX41CX
 

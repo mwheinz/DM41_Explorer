@@ -81,4 +81,17 @@ Not all of them came from a PX-41CX:
   every special register is zero, there is no `S:` line and no `EOF`, and
   registers are separated by two spaces.
 
-Nothing loads these files yet: golden.py sweeps only `.dm41` and `.d41`.
+golden.py sweeps only `.dm41` and `.d41`, so these are not in golden.json;
+test_px41_state_format.py loads every `px41cx_*.px41`.
+
+### Captured from a real PX-41CX (#87)
+
+* px41cx_known_state.px41: a DUMP captured byte for byte with
+  `tools/px41_capture.py` (only the empty line the calculator sends before
+  `PX41` is left out), after setting up a known state for step 7.2 of #87:
+  programs XMBCD, XMALPHA and PURXM, assigned to keys 11, 12 and 13; XYZALM
+  on key 14 and CLOCK on key 15; three alarms (QUICK, MESSAGE, and a control
+  alarm running PURXM); SIZE 128; and 57 XM files (53 data, 4 ASCII) filling
+  all three extended memory regions, with XM39. split between the second
+  and third. LF line endings, a trailing space on register rows, all-zero
+  rows left out.
