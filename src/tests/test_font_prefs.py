@@ -63,9 +63,7 @@ def family(root):
 
 
 def _dialog(root, config, on_saved=None):
-    serial = mock.Mock()
-    serial.get_available_ports.return_value = []
-    dialog = PreferencesDialog(root, config, serial, on_saved=on_saved)
+    dialog = PreferencesDialog(root, config, on_saved=on_saved)
     dialog.withdraw()
     return dialog
 

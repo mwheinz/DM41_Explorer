@@ -59,9 +59,7 @@ def config(prefs_file):
 
 
 def _dialog(root, config, on_saved=None):
-    serial = mock.Mock()
-    serial.get_available_ports.return_value = []
-    dialog = PreferencesDialog(root, config, serial, on_saved=on_saved)
+    dialog = PreferencesDialog(root, config, on_saved=on_saved)
     dialog.withdraw()
     return dialog
 
@@ -117,10 +115,10 @@ def test_save_stores_the_theme_and_contrast_in_the_prefs_file(root, config, pref
 
 
 def test_an_unloadable_theme_falls_back_to_the_default(tmp_path):
-    from gui.app import _apply_color_theme
+    from gui.common.main_window import _apply_color_theme
 
     default = ProjectConfig.DEFAULT_PREFS["color_theme"]
-    with mock.patch("gui.app.ctk.set_default_color_theme") as load:
+    with mock.patch("gui.common.main_window.ctk.set_default_color_theme") as load:
         load.side_effect = [FileNotFoundError("gone"), None]
         _apply_color_theme(str(tmp_path / "missing.json"))
     assert load.call_args_list == [
@@ -130,7 +128,7 @@ def test_an_unloadable_theme_falls_back_to_the_default(tmp_path):
 
 
 def test_a_theme_file_that_is_not_json_falls_back_to_the_default(tmp_path):
-    from gui.app import _apply_color_theme
+    from gui.common.main_window import _apply_color_theme
 
     bad = tmp_path / "bad.json"
     bad.write_text("not json")
@@ -143,7 +141,7 @@ def test_a_theme_file_that_is_not_json_falls_back_to_the_default(tmp_path):
 
 @pytest.mark.parametrize("theme", COLOR_THEMES)
 def test_every_listed_theme_loads(theme):
-    from gui.app import _apply_color_theme
+    from gui.common.main_window import _apply_color_theme
 
     _apply_color_theme(theme)
     assert ctk.ThemeManager._currently_loaded_theme == theme

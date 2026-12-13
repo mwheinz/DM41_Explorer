@@ -22,7 +22,7 @@ from unittest import mock
 from config import ProjectConfig
 from engine.command_engine import CommandEngine
 from memory import DM41L, DM41X, PX41CX, DeviceMode, Memory
-import gui.app as app_module
+import gui.common.main_window as main_window_module
 import gui.connection as connection_module
 from gui.app import DM41ExplorerApp
 from memory.mnemonics import resolve, set_active_libraries, xrom_op
@@ -79,7 +79,7 @@ def _reset(app):
     if dialog is not None and dialog.winfo_exists():
         dialog.destroy()
     app._preferences_dialog = None
-    app.menus.set_serial_enabled(app.mode.supports_serial)
+    app.connect_menu.set_serial_enabled(app.mode.supports_serial)
     app.refresh_mode_indicator()
     app.tabview.set("Overview")
     app.replace_memory(Memory(profile=app.profile))
@@ -173,7 +173,7 @@ def test_save_as_writes_the_file_and_makes_it_the_source(app, tmp_path):
         mock.patch(
             "gui.state_files.filedialog.asksaveasfilename", return_value=str(new_path)
         ),
-        mock.patch("gui.app.messagebox.showinfo"),
+        mock.patch("gui.common.main_window.messagebox.showinfo"),
     ):
         app.state_files.save_as()
 
@@ -192,8 +192,10 @@ def test_saving_over_the_loaded_file_asks_first(app, tmp_path, confirm):
 
     with (
         mock.patch.object(app.state_files, "save_as") as save_as,
-        mock.patch("gui.app.messagebox.showinfo"),
-        mock.patch("gui.app.messagebox.askyesno", return_value=confirm) as ask,
+        mock.patch("gui.common.main_window.messagebox.showinfo"),
+        mock.patch(
+            "gui.common.main_window.messagebox.askyesno", return_value=confirm
+        ) as ask,
     ):
         app.state_files.save()
 
@@ -210,7 +212,9 @@ def test_a_tab_edit_marks_the_state_modified_and_guards_it(app):
     app.on_memory_changed()
     assert app.memory.modified is True
 
-    with mock.patch("gui.app.messagebox.askyesno", return_value=False) as ask:
+    with mock.patch(
+        "gui.common.main_window.messagebox.askyesno", return_value=False
+    ) as ask:
         app.state_files.new_buffer()
     ask.assert_called_once()
 
@@ -267,7 +271,7 @@ def _send(app, name, *, answer=True):
     app.memory = Memory.from_file(DATA_DIR / name, profile=DM41X)
     app.memory_source = DATA_DIR / name
     with (
-        mock.patch("gui.app.messagebox.showerror") as error,
+        mock.patch("gui.common.main_window.messagebox.showerror") as error,
         mock.patch("gui.connection.ask_yes_no", return_value=answer) as confirm,
     ):
         app.connection.send_state_to_calculator()
@@ -352,7 +356,7 @@ def test_send_when_not_connected_does_not_check_anything(dm41l_app):
         DATA_DIR / "dm41x_manyfiles.dm41", profile=DM41X
     )
     with (
-        mock.patch("gui.app.messagebox.showwarning") as warn,
+        mock.patch("gui.common.main_window.messagebox.showwarning") as warn,
         mock.patch("gui.connection.check_profile_fit") as check,
     ):
         dm41l_app.connection.send_state_to_calculator()
@@ -386,7 +390,7 @@ def test_a_dm41l_state_from_the_calculator_keeps_the_dm41l_profile(app):
 
 
 def test_manyfiles_lists_all_its_files_across_three_regions(app):
-    with mock.patch("gui.app.messagebox.showerror") as error:
+    with mock.patch("gui.common.main_window.messagebox.showerror") as error:
         app.state_files.load(str(DATA_DIR / "dm41x_manyfiles.dm41"))
 
     error.assert_not_called()
@@ -486,7 +490,7 @@ def _save_as(app, path):
         mock.patch(
             "gui.state_files.filedialog.asksaveasfilename", return_value=str(path)
         ),
-        mock.patch("gui.app.messagebox.showinfo"),
+        mock.patch("gui.common.main_window.messagebox.showinfo"),
     ):
         app.state_files.save_as()
     return path.read_text()
@@ -540,8 +544,8 @@ def test_a_later_save_keeps_the_layout_save_as_chose(app_in_mode, tmp_path):
     app.memory.status_registers.set_flag(0, True)
     app.on_memory_changed()
     with (
-        mock.patch("gui.app.messagebox.askyesno", return_value=True),
-        mock.patch("gui.app.messagebox.showinfo"),
+        mock.patch("gui.common.main_window.messagebox.askyesno", return_value=True),
+        mock.patch("gui.common.main_window.messagebox.showinfo"),
     ):
         app.state_files.save()
 
@@ -553,7 +557,7 @@ def test_a_failed_save_leaves_the_layout_as_it_was(app_in_mode, tmp_path):
     app.state_files.load(str(DATA_DIR / "dm41x_xrom_keys.d41"))
     with (
         mock.patch.object(app.memory, "to_file", side_effect=OSError("disk full")),
-        mock.patch("gui.app.messagebox.showerror") as error,
+        mock.patch("gui.common.main_window.messagebox.showerror") as error,
     ):
         target = tmp_path / "copy.px41"
         with mock.patch(
@@ -575,7 +579,7 @@ def test_a_d41_file_saves_back_identically(app, tmp_path):
         mock.patch(
             "gui.state_files.filedialog.asksaveasfilename", return_value=str(target)
         ),
-        mock.patch("gui.app.messagebox.showinfo"),
+        mock.patch("gui.common.main_window.messagebox.showinfo"),
     ):
         app.state_files.save_as()
 
@@ -756,7 +760,7 @@ def test_send_menu_item_returns_before_the_confirmation_blocks(connected_app):
     command: Yes could not be clicked. So the menu item must return first
     and ask from the normal event loop -- as every menu item now does."""
     connected_app.memory = Memory.from_file(DATA_DIR / "6x-xm.dm41", profile=DM41L)
-    menu = connected_app.menus.connect_menu
+    menu = connected_app.connect_menu.menu
     with mock.patch("gui.connection.ask_yes_no", return_value=False) as confirm:
         menu.invoke(_menu_index(menu, "Send State to DM41L"))
         confirm.assert_not_called()
@@ -782,7 +786,7 @@ def _answer(value):
     (messagebox.askyesno) and the mode question (ask_yes_no, GitHub issue
     #55). Yields the ask_yes_no mock, whose call is the mode question."""
     with (
-        mock.patch("gui.app.messagebox.askyesno", return_value=value),
+        mock.patch("gui.common.main_window.messagebox.askyesno", return_value=value),
         mock.patch("gui.device_mode.ask_yes_no", return_value=value) as ask,
     ):
         yield ask
@@ -830,7 +834,7 @@ def test_switching_to_the_same_mode_does_nothing(app):
     app.state_files.load(str(DATA_DIR / "dm41x_manyfiles.dm41"))
     source = app.memory_source
 
-    with mock.patch("gui.app.messagebox.askyesno") as ask:
+    with mock.patch("gui.common.main_window.messagebox.askyesno") as ask:
         assert app.mode_switcher.set_mode(DeviceMode.DM41X, persist=True) is True
 
     ask.assert_not_called(), "no confirmation for a no-op"
@@ -857,7 +861,9 @@ def test_the_discard_guard_runs_before_the_switch_confirmation(app):
     app.on_memory_changed()
     assert app.memory.modified
 
-    with mock.patch("gui.app.messagebox.askyesno", return_value=False) as ask:
+    with mock.patch(
+        "gui.common.main_window.messagebox.askyesno", return_value=False
+    ) as ask:
         assert app.mode_switcher.set_mode(DeviceMode.DM41L, persist=True) is False
 
     assert ask.call_count == 1, "stopped at the discard guard"
@@ -957,7 +963,7 @@ def test_declining_the_offer_aborts_the_load(dm41l_app):
     ],
 )
 def test_a_state_a_dm41l_can_hold_loads_without_an_offer(dm41l_app, state):
-    with mock.patch("gui.app.messagebox.askyesno") as ask:
+    with mock.patch("gui.common.main_window.messagebox.askyesno") as ask:
         dm41l_app.state_files.load(str(DATA_DIR / state))
 
     ask.assert_not_called()
@@ -1080,17 +1086,17 @@ def test_an_unreadable_xm_directory_does_not_offer_dm41x_mode(dm41l_app, tmp_pat
 
 
 def _connect_entries(instance):
-    menu = instance.menus.connect_menu
+    menu = instance.connect_menu.menu
     return [
         menu.entrycget(index, "state") or "normal"
-        for index in instance.menus.serial_menu_indices
+        for index in instance.connect_menu.serial_menu_indices
     ]
 
 
 def test_the_connect_menu_follows_the_mode(app):
     """The serial entries are disabled, not hidden, in a mode with no
     serial console."""
-    assert app.menus.serial_menu_indices, "there are serial entries to gate"
+    assert app.connect_menu.serial_menu_indices, "there are serial entries to gate"
     assert set(_connect_entries(app)) == {"disabled"}
 
     with _yes():
@@ -1115,7 +1121,7 @@ def test_the_serial_actions_refuse_in_dm41x_mode(app, action):
     """The keyboard shortcuts never consult the menu's state, so each
     action guards itself as well."""
     with (
-        mock.patch("gui.app.messagebox.showinfo") as info,
+        mock.patch("gui.common.main_window.messagebox.showinfo") as info,
         mock.patch.object(app.connection.serial, "connect") as connect,
     ):
         getattr(app.connection, action)()
@@ -1167,7 +1173,7 @@ def test_preferences_can_confirm_a_session_override_without_erasing(dm41l_app):
     assert dm41l_app.mode_is_temporary
     files = len(dm41l_app.memory.extended_memory.list_files())
 
-    with mock.patch("gui.app.messagebox.askyesno") as ask:
+    with mock.patch("gui.common.main_window.messagebox.askyesno") as ask:
         dm41l_app._on_preferences_saved(requested_mode=DeviceMode.DM41X)
 
     ask.assert_not_called()
@@ -1221,7 +1227,7 @@ def test_a_serial_failure_in_dm41x_mode_leaves_the_status_empty(app):
     app.set_status("")
     # _on_command_error posts its dialog with after(0, ...), so update()
     # below would open a real modal box and block forever.
-    with mock.patch("gui.app.messagebox.showerror"):
+    with mock.patch("gui.common.main_window.messagebox.showerror"):
         app.connection._on_command_error("something went wrong")
         app.update()
 
@@ -1326,7 +1332,7 @@ def busy_app(dm41l_app):
         mock.patch.object(
             dm41l_app, "after", side_effect=lambda ms, fn=None: fn() if fn else None
         ),
-        mock.patch("gui.app.messagebox.showwarning") as warning,
+        mock.patch("gui.common.main_window.messagebox.showwarning") as warning,
     ):
         dm41l_app.execute = execute
         dm41l_app.warning = warning
@@ -1432,7 +1438,7 @@ def test_each_mode_has_its_own_arrangement(
 def test_saving_from_the_manager_applies_and_persists(
     app, prefs_file, builtin_xroms_after
 ):
-    with mock.patch("gui.app.messagebox.showwarning") as warn:
+    with mock.patch("gui.common.main_window.messagebox.showwarning") as warn:
         app.xrom_libraries._on_saved([("math", True), ("stat", False)])
 
     warn.assert_not_called()
@@ -1445,7 +1451,7 @@ def test_saving_from_the_manager_applies_and_persists(
 
 def test_a_number_clash_is_shown_once_after_a_change(app, builtin_xroms_after):
     entries = [("aviation", True), ("clinical", True)]
-    with mock.patch("gui.app.messagebox.showwarning") as warn:
+    with mock.patch("gui.common.main_window.messagebox.showwarning") as warn:
         app.xrom_libraries._on_saved(entries)
         app.xrom_libraries._on_saved(entries)  # nothing changed this time
     warn.assert_called_once()
@@ -1487,11 +1493,11 @@ def test_preferences_is_in_the_file_menu_except_on_macos(app):
     """On macOS it is in the application menu instead, the one place Tk
     shows its Cmd+, shortcut."""
     in_file_menu = "Preferences" in _menu_labels(app, "File")
-    assert in_file_menu is (app_module.PLATFORM_SYSTEM != "Darwin")
+    assert in_file_menu is (main_window_module.PLATFORM_SYSTEM != "Darwin")
 
 
 @pytest.mark.skipif(
-    app_module.PLATFORM_SYSTEM != "Darwin", reason="the macOS application menu"
+    main_window_module.PLATFORM_SYSTEM != "Darwin", reason="the macOS application menu"
 )
 def test_the_macos_application_menu_opens_preferences(app):
     assert app.tk.call("info", "commands", "::tk::mac::ShowPreferences")
@@ -1522,7 +1528,7 @@ def _accelerator(app, menu_name, label):
 @pytest.mark.parametrize("key", ["S", "s"])
 def test_save_as_has_a_shift_shortcut(app, key):
     """Cmd/Ctrl+Shift+S, shown on the menu item, runs Save As -- not Save."""
-    acc = "Command" if app_module.PLATFORM_SYSTEM == "Darwin" else "Control"
+    acc = "Command" if main_window_module.PLATFORM_SYSTEM == "Darwin" else "Control"
     assert _accelerator(app, "File", "Save State As...") == f"{acc}+Shift+S"
 
     with (

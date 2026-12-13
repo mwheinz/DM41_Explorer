@@ -161,7 +161,7 @@ class StateFiles:
         """Handles macOS's "Open Document" AppleEvent -- what Finder sends
         for double-clicking a .dm41 file, whether that launches the app
         fresh or the app is already running. Tk surfaces this as a
-        registered command (wired in DM41ExplorerApp.__init__) rather than
+        registered command (wired in MainWindow.__init__) rather than
         a normal widget-level event or sys.argv, per
         https://www.tcl.tk/man/tcl/TkCmd/tk_mac.html."""
         if not paths:

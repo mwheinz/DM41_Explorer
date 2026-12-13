@@ -1,10 +1,13 @@
 """
-Preferences dialog, in three tabs (GitHub issue #43):
+Preferences dialog (GitHub issue #43). Every app has these tabs:
 
   General     the calculator mode, and logging (level, directory)
   Appearance  light/dark, color theme, contrast
   Fonts       the four font roles (GitHub issue #61)
-  Connection  default serial port, baud rate, console timeout
+
+and then its own pages, passed in as `pages` (#91). DM41_Explorer adds
+Connection (default serial port, baud rate, console timeout; see
+gui/connection_preferences.py).
 
 The mode is the odd one out: every other setting here is written straight
 to the config when Save is clicked, but changing mode erases the open
@@ -39,11 +42,6 @@ LOG_LEVELS = ["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
 # CustomTkinter's built-in color themes (customtkinter/assets/themes/*.json).
 # tests/test_preferences_themes.py checks each one is really there.
 COLOR_THEMES = ["blue", "dark-blue", "gold", "green"]
-
-# The Connection tab's console timeout choices, in minutes. 10 is the
-# default (config.py), so it has to be one of them, or a new install
-# shows a value that can't be chosen again once changed.
-CONSOLE_TIMEOUTS = ["1", "2", "3", "4", "5", "10"]
 
 FONT_DEFAULT_LABEL = "System Default"
 FONT_SIZE_DEFAULT_LABEL = "Default"
@@ -86,9 +84,13 @@ class PreferencesDialog(ctk.CTkToplevel):
     Modal preferences dialog. Changes are applied and saved immediately
     when "Save" is clicked; `on_saved` is invoked afterward so the caller
     can refresh anything that depends on the config.
+
+    `pages` are the app's own tabs, shown after the shared ones: each has
+    a `title`, a build(tab) that fills its tab, and a save() that writes
+    its settings to the config (see gui/connection_preferences.py).
     """
 
-    def __init__(self, master, config, serial_manager, on_saved=None, mode=None):
+    def __init__(self, master, config, on_saved=None, mode=None, pages=()):
         super().__init__(master)
         self.title("Preferences")
         self.resizable(False, False)
@@ -98,7 +100,7 @@ class PreferencesDialog(ctk.CTkToplevel):
             self.config(menu=master._menubar)
 
         self._config = config
-        self._serial_manager = serial_manager
+        self._pages = list(pages)
         self._on_saved = on_saved
         # The SAVED mode, which the caller passes in; falling back to the
         # config means a caller that does not pass one still shows the
@@ -109,17 +111,20 @@ class PreferencesDialog(ctk.CTkToplevel):
 
         tabs = ctk.CTkTabview(self)
         tabs.pack(padx=16, pady=16, fill="both", expand=True)
-        # Issue #43: mode and logging first, then Appearance, then
-        # Connection. CTkTabview shows whichever was added first.
+        # Issue #43: mode and logging first, then Appearance, then the
+        # app's own pages (DM41_Explorer: Connection). CTkTabview shows
+        # whichever was added first.
         tabs.add("General")
         tabs.add("Appearance")
         tabs.add("Fonts")
-        tabs.add("Connection")
+        for page in self._pages:
+            tabs.add(page.title)
 
         self._build_general_tab(tabs.tab("General"))
         self._build_appearance_tab(tabs.tab("Appearance"))
         self._build_fonts_tab(tabs.tab("Fonts"))
-        self._build_connection_tab(tabs.tab("Connection"))
+        for page in self._pages:
+            page.build(tabs.tab(page.title))
 
         build_dialog_button_row(
             self,
@@ -129,63 +134,6 @@ class PreferencesDialog(ctk.CTkToplevel):
         )
         # In the middle of the window it belongs to (GitHub issue #64).
         center_on_master(self)
-
-    # -- Connection tab -------------------------------------------------
-
-    def _build_connection_tab(self, tab):
-        ctk.CTkLabel(tab, text="Default serial port:").pack(
-            anchor="w", padx=8, pady=(12, 4)
-        )
-
-        ports = self._serial_manager.get_available_ports()
-        current_port = self._config.serial_port
-        options = (
-            ports
-            if current_port in ports
-            else ([current_port] + ports if current_port else ports)
-        )
-        if not options:
-            options = [""]
-
-        self._port_var = ctk.StringVar(value=current_port or options[0])
-        self._port_menu = ctk.CTkOptionMenu(
-            tab, values=options, variable=self._port_var
-        )
-        self._port_menu.pack(anchor="w", padx=8, pady=(0, 12), fill="x")
-
-        ctk.CTkButton(tab, text="Rescan Ports", command=self._rescan_ports).pack(
-            anchor="w", padx=8
-        )
-
-        ctk.CTkLabel(tab, text="Baud rate:").pack(anchor="w", padx=8, pady=(16, 4))
-        self._baud_var = ctk.StringVar(value=str(self._config.baudrate))
-        ctk.CTkOptionMenu(
-            tab,
-            values=["9600", "19200", "38400", "57600", "115200"],
-            variable=self._baud_var,
-        ).pack(anchor="w", padx=8, fill="x")
-
-        ctk.CTkLabel(tab, text="Calculator console timeout (minutes):").pack(
-            anchor="w", padx=8, pady=(16, 4)
-        )
-        current_timeout = str(self._config.console_timeout_minutes)
-        self._timeout_var = ctk.StringVar(value=current_timeout)
-        timeouts = list(CONSOLE_TIMEOUTS)
-        if current_timeout not in timeouts:
-            # e.g. a value typed into the preferences file: kept on offer,
-            # so opening and saving the dialog doesn't lose it.
-            timeouts.append(current_timeout)
-        ctk.CTkOptionMenu(
-            tab,
-            values=timeouts,
-            variable=self._timeout_var,
-        ).pack(anchor="w", padx=8, fill="x")
-
-    def _rescan_ports(self):
-        ports = self._serial_manager.get_available_ports()
-        if ports:
-            self._port_menu.configure(values=ports)
-            self._port_var.set(ports[0])
 
     # -- General tab (mode, logging) --------------------------------------
 
@@ -473,16 +421,8 @@ class PreferencesDialog(ctk.CTkToplevel):
             )
             return
 
-        self._config.serial_port = self._port_var.get()
-        try:
-            self._config.baudrate = int(self._baud_var.get())
-            self._config.console_timeout_minutes = int(self._timeout_var.get())
-        except ValueError as e:
-            # Silently discarded, matching this dialog's existing
-            # behavior (no messagebox for these two fields) -- logged so
-            # a preference that silently failed to save is at least
-            # visible after the fact instead of leaving no trace at all.
-            logger.warning("Invalid baud rate or console timeout, not saved: %s", e)
+        for page in self._pages:
+            page.save()
         self._config.logging_level = self._log_level_var.get()
         self._config.appearance_mode = self._appearance_var.get()
         self._config.color_theme = self._color_theme_var.get()

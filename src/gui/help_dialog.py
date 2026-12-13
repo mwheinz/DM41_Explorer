@@ -6,7 +6,9 @@ The shortcuts below are plain copies of the accelerator strings
 `gui/menus.py`'s `MenuBar` already defines; there's no single shared
 source of truth for them (menus, key bindings, and this dialog are three
 separate places), so if a shortcut is ever added, changed, or removed in
-`menus.py`, update _SECTIONS below to match.
+`menus.py`, update _SECTIONS below to match. An app's own menus bring their
+own sections, which the main window passes in as `extra_sections` (#91;
+DM41_Explorer's Connect section is in gui/connect_menu.py).
 """
 
 import platform
@@ -30,19 +32,6 @@ _SECTIONS = [
             ("Save State As...", f"{_ACC}+Shift+S"),
             ("Preferences", f"{_ACC}+,"),
             ("Quit", f"{_ACC}+Q"),
-        ],
-    ),
-    (
-        # DM41L mode only: a DM41X has no serial console, so in DM41X
-        # mode these menu items are disabled and the shortcuts say so
-        # rather than acting (GitHub issue #43).
-        "Connect (DM41L mode only)",
-        [
-            ("Connect / Reconnect...", f"{_ACC}+K"),
-            ("Disconnect", f"{_ACC}+D"),
-            ("Set Calculator Time", f"{_ACC}+T"),
-            ("Get State from DM41L", f"{_ACC}+G"),
-            ("Send State to DM41L", f"{_ACC}+U"),
         ],
     ),
     (
@@ -81,7 +70,7 @@ class KeyboardShortcutsDialog(ctk.CTkToplevel):
     dialogs (see gui/common/dialog_common.py) there's no Cancel/primary pair,
     just a single Close button."""
 
-    def __init__(self, master):
+    def __init__(self, master, extra_sections=()):
         super().__init__(master)
         self.title("Keyboard Shortcuts")
         self.resizable(False, False)
@@ -95,8 +84,10 @@ class KeyboardShortcutsDialog(ctk.CTkToplevel):
         body.grid_columnconfigure(0, weight=1)
         body.grid_columnconfigure(1, weight=0)
 
+        # The app's own sections go after File, where their menus are.
+        sections = _SECTIONS[:1] + list(extra_sections) + _SECTIONS[1:]
         row = 0
-        for section_title, shortcuts in _SECTIONS:
+        for section_title, shortcuts in sections:
             ctk.CTkLabel(
                 body,
                 text=section_title,

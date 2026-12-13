@@ -2,11 +2,12 @@
 The main window's menu bar and keyboard shortcuts (GitHub issue #77).
 
 Every basic function lives in the menus rather than in toolbar buttons.
-`MenuBar` builds the menus, binds the shortcuts they show, keeps
-File > Open Recent in step with the recent-files preference, and greys
-out the Connect menu in a mode with no serial console. The actions
-themselves belong to the main window and its helpers; this module only
-wires them up.
+`MenuBar` builds the menus every app shares, binds the shortcuts they show,
+and keeps File > Open Recent in step with the recent-files preference. An
+app adds its own menus between File and View through the main window's
+add_device_menus() hook (#91); DM41_Explorer's Connect menu is in
+gui/connect_menu.py. The actions themselves belong to the main window and
+its helpers; this module only wires them up.
 """
 
 import logging
@@ -29,11 +30,11 @@ def _format_recent_label(path_str: str) -> str:
 
 
 # How long a menu item waits after its command returns before running its
-# action (see _Menu).
+# action (see AppMenu).
 MENU_COMMAND_DELAY_MS = 20
 
 
-class _Menu(Menu):
+class AppMenu(Menu):
     """A Menu whose items run their action from the normal event loop, a
     moment after the menu command itself has returned.
 
@@ -71,7 +72,7 @@ class MenuBar:
     def _build(self):
         app = self.app
         acc = self._acc
-        menubar = _Menu(app)
+        menubar = AppMenu(app)
 
         if self.is_mac:
             # About and Preferences live in the application menu (under the
@@ -83,7 +84,7 @@ class MenuBar:
             app.createcommand("::tk::mac::ShowPreferences", app.show_preferences)
 
         # File Menu
-        file_menu = _Menu(menubar, tearoff=0)
+        file_menu = AppMenu(menubar, tearoff=0)
         file_menu.add_command(
             label="New Memory Buffer",
             command=app.state_files.new_buffer,
@@ -97,7 +98,7 @@ class MenuBar:
             accelerator=f"{acc}+O",
             underline=0,
         )
-        self.recent_menu = _Menu(file_menu, tearoff=0)
+        self.recent_menu = AppMenu(file_menu, tearoff=0)
         file_menu.add_cascade(label="Open Recent", menu=self.recent_menu, underline=5)
         file_menu.add_command(
             label="Save State",
@@ -129,55 +130,11 @@ class MenuBar:
             )
         menubar.add_cascade(label="File", menu=file_menu)
 
-        # Connect Menu
-        connection = app.connection
-        connect_menu = _Menu(menubar, tearoff=0)
-        connect_menu.add_command(
-            label="Connect / Reconnect...",
-            command=connection.show_connect_dialog,
-            accelerator=f"{acc}+K",
-            underline=0,
-        )
-        connect_menu.add_command(
-            label="Disconnect",
-            command=connection.disconnect,
-            accelerator=f"{acc}+D",
-            underline=0,
-        )
-        connect_menu.add_separator()
-        connect_menu.add_command(
-            label="Set Calculator Time",
-            command=connection.set_calculator_time,
-            accelerator=f"{acc}+T",
-            underline=4,
-        )
-        connect_menu.add_separator()
-        connect_menu.add_command(
-            label="Get State from DM41L",
-            command=connection.get_state_from_calculator,
-            accelerator=f"{acc}+G",
-            underline=0,
-        )
-        connect_menu.add_command(
-            label="Send State to DM41L",
-            command=connection.send_state_to_calculator,
-            accelerator=f"{acc}+U",
-            underline=0,
-        )
-        # Every entry in this menu needs a serial console, so the whole
-        # menu is gated by the mode (see set_serial_enabled). The indices
-        # are collected from the entries rather than hard-coded, so
-        # inserting an entry later cannot silently gate the wrong one.
-        self.connect_menu = connect_menu
-        self.serial_menu_indices = [
-            index
-            for index in range(connect_menu.index("end") + 1)
-            if connect_menu.type(index) == "command"
-        ]
-        menubar.add_cascade(label="Connect", menu=connect_menu)
+        # The app's own menus (DM41_Explorer: Connect), before View.
+        app.add_device_menus(menubar, acc)
 
         # View Menu
-        view_menu = _Menu(menubar, tearoff=0)
+        view_menu = AppMenu(menubar, tearoff=0)
         view_menu.add_command(
             label="Refresh Tabs",
             command=app.render_tabs,
@@ -187,7 +144,7 @@ class MenuBar:
         menubar.add_cascade(label="View", menu=view_menu)
 
         # Tools Menu
-        tools_menu = _Menu(menubar, tearoff=0)
+        tools_menu = AppMenu(menubar, tearoff=0)
         tools_menu.add_command(
             label="Pack Memory...",
             command=lambda: pack_memory(app),
@@ -201,9 +158,9 @@ class MenuBar:
         menubar.add_cascade(label="Tools", menu=tools_menu)
 
         # Help Menu
-        help_menu = _Menu(menubar, tearoff=0)
+        help_menu = AppMenu(menubar, tearoff=0)
         if not self.is_mac:
-            help_menu.add_command(label="About DM41_Explorer", command=app.show_about)
+            help_menu.add_command(label=f"About {app.APP_NAME}", command=app.show_about)
             help_menu.add_separator()
         help_menu.add_command(
             label="Keyboard Shortcuts",
@@ -244,34 +201,12 @@ class MenuBar:
         # Registers, XM Files, Programs; Cmd/Ctrl+E is Save PDF... on Key
         # Assignments), not menu items, so their shortcuts are bound
         # globally here and forward to whichever tab is active -- see
-        # DM41ExplorerApp.dispatch_tab_action().
+        # MainWindow.dispatch_tab_action().
         app.bind(f"<{acc}-e>", lambda e: app.dispatch_tab_action("export_method"))
         app.bind(f"<{acc}-i>", lambda e: app.dispatch_tab_action("import_method"))
 
-        # Connect menu (GitHub issue #9) -- each of these already no-ops
-        # with a "Not Connected" warning (or, for disconnect(), silently)
-        # when the serial port isn't open, exactly like clicking the menu
-        # item itself would, so binding them globally doesn't open up any
-        # new not-connected crash path.
-        app.bind(f"<{acc}-k>", lambda e: app.connection.show_connect_dialog())
-        app.bind(f"<{acc}-d>", lambda e: app.connection.disconnect())
-        app.bind(f"<{acc}-t>", lambda e: app.connection.set_calculator_time())
-        app.bind(f"<{acc}-g>", lambda e: app.connection.get_state_from_calculator())
-        app.bind(f"<{acc}-u>", lambda e: app.connection.send_state_to_calculator())
-
-    # -- The mode ---------------------------------------------------------
-
-    def set_serial_enabled(self, enabled: bool):
-        """Greys out the serial actions in a mode whose calculator has no
-        serial console -- disabled rather than hidden, so the user can see
-        the app has them and why they are unavailable.
-
-        The keyboard shortcuts bypass menu state entirely, so every one of
-        these actions also guards itself with
-        Connection.require_serial_mode()."""
-        state = "normal" if enabled else "disabled"
-        for index in self.serial_menu_indices:
-            self.connect_menu.entryconfigure(index, state=state)
+        # The app's own menus' shortcuts (DM41_Explorer: Connect).
+        app.bind_device_shortcuts(acc)
 
     # -- File > Open Recent -----------------------------------------------
 

@@ -2,7 +2,7 @@
 Switching the main window between the DM41L, DM41X and PX-41CX modes
 (GitHub issues #43, #77 and #82).
 
-The mode itself is `DM41ExplorerApp.mode`, the single source of truth for
+The mode itself is `MainWindow.mode`, the single source of truth for
 the memory map in use. `ModeSwitcher` holds the ways it changes: from
 Preferences (saved), and as an offer when a state too large for the
 current mode, or saved by another mode's calculator (a PX-41CX dump, #82),
@@ -60,7 +60,7 @@ class ModeSwitcher:
             f"Switching to {mode.value} mode starts a new, empty memory "
             "state. Anything still in the current one is discarded."
         )
-        connected = app.connection.serial.is_connected
+        connected = app.has_open_connection()
         if connected:
             lines.append("The serial connection will be closed.")
         lines.append(
@@ -74,7 +74,7 @@ class ModeSwitcher:
             return False
 
         if connected:
-            app.connection.disconnect()
+            app.close_connection()
 
         previous = app.mode
         app.mode = mode
@@ -90,7 +90,7 @@ class ModeSwitcher:
             "saved" if persist else "this session only",
         )
 
-        app.menus.set_serial_enabled(mode.supports_serial)
+        app.on_mode_changed(mode)
         app.refresh_mode_indicator()
         app.replace_memory(Memory(profile=app.profile))
         app.set_status(
