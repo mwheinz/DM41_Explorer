@@ -11,7 +11,7 @@ visible at a glance without cross-referencing addresses by hand.
 Like Data Registers, this uses a native ttk.Treeview rather than one
 CustomTkinter widget per row -- the full address space is up to 768
 registers, well into the range where CTk widget construction cost matters
-(see gui/data_registers_tab.py's module docstring for the measured
+(see gui/common/data_registers_tab.py's module docstring for the measured
 numbers). Unlike Data Registers, this is a single table rather than a
 left/right split: a hex dump reads more naturally as one continuous
 top-to-bottom listing, and the whole point here is seeing color bands
@@ -21,8 +21,8 @@ transition as you scroll through it.
 import customtkinter as ctk
 
 from memory import Memory
-from gui.fonts import font_for
-from gui.tab_common import (
+from gui.common.fonts import font_for
+from gui.common.tab_common import (
     build_tab_header,
     build_tree_with_scrollbar,
     style_treeview,
@@ -136,7 +136,7 @@ class HexViewTab(ctk.CTkFrame):
             self._tree.tag_configure(key, background=self._region_bg[key])
 
     def _style_treeview(self):
-        """Applies the shared ttk.Treeview theming (gui/tab_common.py's
+        """Applies the shared ttk.Treeview theming (gui/common/tab_common.py's
         `style_treeview()`) with `selectable=False`, since this tab's
         `selectmode="none"` table has no selection to highlight -- it
         colors rows by memory region (`_apply_region_tags()`) instead of
@@ -159,7 +159,7 @@ class HexViewTab(ctk.CTkFrame):
         __init__ used to call _style_treeview() and _build_legend() once,
         at construction time, and nothing ever re-invoked them on a live
         theme change -- CTk's own theme engine has no hook into ttk (see
-        gui/tab_common.py's `style_treeview()` docstring), and the
+        gui/common/tab_common.py's `style_treeview()` docstring), and the
         legend's swatch colors were likewise only ever computed once.
         That's why this tab used to need a full restart to follow a
         dark/light switch. This recomputes and re-applies both, in place,

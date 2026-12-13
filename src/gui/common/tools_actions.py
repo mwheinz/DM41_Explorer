@@ -11,7 +11,7 @@ from memory.mnemonics import set_active_libraries
 from memory.xrom_import import user_library_paths
 from memory.xrom_library import WARNING as XROM_WARNING
 from memory.xrom_library import active_set, find_conflicts, load_libraries
-from gui.xrom_libraries_dialog import XromLibrariesDialog
+from gui.common.xrom_libraries_dialog import XromLibrariesDialog
 
 logger = logging.getLogger(__name__)
 

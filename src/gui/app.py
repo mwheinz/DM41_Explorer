@@ -11,9 +11,9 @@ in its own module (GitHub issue #77):
 - `menus` (gui/menus.py): the menu bar, keyboard shortcuts and Open Recent;
 - `mode_switcher` (gui/device_mode.py): changing the mode;
 - `state_files` (gui/state_files.py): opening and saving state files;
-- `xrom_libraries` (gui/tools_actions.py, with Pack Memory): the XROM
+- `xrom_libraries` (gui/common/tools_actions.py, with Pack Memory): the XROM
   libraries in use;
-- `window_size` (gui/window_state.py): the remembered size and position.
+- `window_size` (gui/common/window_state.py): the remembered size and position.
 """
 
 import logging
@@ -29,26 +29,26 @@ import customtkinter as ctk
 from memory import Memory
 
 from config import ProjectConfig
-from gui import fonts
-from gui.fonts import font_for
+from gui.common import fonts
+from gui.common.fonts import font_for
 from gui.connection import Connection
-from gui.contrast import SECONDARY_TEXT, WARNING_TEXT, improve_theme_contrast
+from gui.common.contrast import SECONDARY_TEXT, WARNING_TEXT, improve_theme_contrast
 from gui.device_mode import ModeSwitcher
 from gui.menus import MenuBar
 from gui.state_files import StateFiles
-from gui.tools_actions import XromLibraries
-from gui.window_state import WindowSizeKeeper
+from gui.common.tools_actions import XromLibraries
+from gui.common.window_state import WindowSizeKeeper
 from gui.preferences_dialog import PreferencesDialog
 from gui.help_dialog import KeyboardShortcutsDialog
-from gui.mnemonics_reference_dialog import MnemonicsReferenceDialog
-from gui.overview_tab import OverviewTab
-from gui.flags_tab import FlagsTab
-from gui.data_registers_tab import DataRegistersTab
-from gui.xm_files_tab import XMFilesTab
-from gui.hex_view_tab import HexViewTab
-from gui.program_tab import ProgramTab
-from gui.key_assignments_tab import KeyAssignmentsTab
-from gui.alarms_tab import AlarmsTab
+from gui.common.mnemonics_reference_dialog import MnemonicsReferenceDialog
+from gui.common.overview_tab import OverviewTab
+from gui.common.flags_tab import FlagsTab
+from gui.common.data_registers_tab import DataRegistersTab
+from gui.common.xm_files_tab import XMFilesTab
+from gui.common.hex_view_tab import HexViewTab
+from gui.common.program_tab import ProgramTab
+from gui.common.key_assignments_tab import KeyAssignmentsTab
+from gui.common.alarms_tab import AlarmsTab
 
 try:
     from dm41version import APP_VERSION
@@ -121,7 +121,7 @@ LOG_FILE_BACKUP_COUNT = 3
 # --- Logging model -----------------------------------------------------
 # Every module gets its own logger via `logging.getLogger(__name__)` at
 # import time (never the root logger directly) -- log records then carry
-# the originating module's dotted path (e.g. "gui.hex_view_tab") for
+# the originating module's dotted path (e.g. "gui.common.hex_view_tab") for
 # free, which is what makes a shared log file navigable once more than a
 # couple of modules are writing to it. See CONTRIBUTING.md's "Logging"
 # section for the full writeup; the short version, by level:

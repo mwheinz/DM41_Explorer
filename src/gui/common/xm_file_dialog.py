@@ -18,8 +18,8 @@ from memory import (
     NAME_MIN_CHAR,
     NAME_MAX_CHAR,
 )
-from gui.fonts import font_for
-from gui.dialog_common import (
+from gui.common.fonts import font_for
+from gui.common.dialog_common import (
     build_dialog_button_row,
     center_on_master,
     scaled,

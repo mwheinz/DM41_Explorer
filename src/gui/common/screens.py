@@ -1,6 +1,6 @@
 """
 Where the monitors are (GitHub issue #63), so a saved window position can be
-checked before it is used (gui/window_geometry.restored_position()).
+checked before it is used (gui/common/window_geometry.restored_position()).
 
 Tk itself only knows the main screen's size on macOS and Windows, so a
 window left on a second monitor would always look off screen. The operating

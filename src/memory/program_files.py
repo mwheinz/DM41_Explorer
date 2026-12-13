@@ -250,7 +250,7 @@ def encode_program_txt(data: bytes) -> bytes:
     `encode_program_txt()` (bytes -> str); this is only the "-> UTF-8
     bytes" file-format step on top of it, matching this module's own
     bytes-in/bytes-out convention for RAW/DAT/PPC above (and what
-    gui/program_tab.py's `_EXPORT_FORMATS` dispatch, `Path.write_bytes()`,
+    gui/common/program_tab.py's `_EXPORT_FORMATS` dispatch, `Path.write_bytes()`,
     expects -- see that module's docstring). Not an hp41uc file format of
     its own the way RAW/DAT are, but hp41uc-style text either way -- see
     memory/program_text.py.
@@ -305,7 +305,7 @@ def decode_program_txt(data: bytes) -> bytes:
     Raises DM41MemoryError -- not the plain ValueError
     program_text.decode_program_txt() itself raises -- if `data` doesn't
     compile, so this matches decode_program_raw()/decode_program_dat()'s
-    own error type (and what gui/program_tab.py's `_IMPORT_FORMATS`
+    own error type (and what gui/common/program_tab.py's `_IMPORT_FORMATS`
     dispatch already catches).
     """
     text = _decode_txt_bytes(data)

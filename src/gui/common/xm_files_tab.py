@@ -3,18 +3,18 @@ XM Files tab: view, add, edit, remove, import, and export extended-memory
 files.
 
 Uses a native ttk.Treeview rather than one CustomTkinter widget per row --
-the same performance fix as gui/data_registers_tab.py (see that module's
+the same performance fix as gui/common/data_registers_tab.py (see that module's
 docstring for the full story): building 5-8 CTk widgets per row (one per
 column, plus a per-row Export/Edit/Remove button each) got noticeably slow
 once a state had more than a few dozen XM files, and CTk widgets don't scale
 to that count the way a native table does -- GitHub issue #21. Per-row
 Export/Edit/Remove buttons are gone; those three actions now live in the
 header (like Add File/Import File already did) and act on whichever row is
-currently selected, matching the pattern gui/data_registers_tab.py already
+currently selected, matching the pattern gui/common/data_registers_tab.py already
 established for its own "Edit..." button.
 
 ttk.Treeview also already receives macOS trackpad scroll events correctly
-on its own (see gui/scroll_support.py's docstring), so this incidentally
+on its own (see gui/common/scroll_support.py's docstring), so this incidentally
 should also fix GitHub issue #20 (touchpad scrolling dead in this tab),
 which was specific to the CTkScrollableFrame/Canvas this tab used to use.
 """
@@ -25,8 +25,8 @@ from tkinter import filedialog, messagebox
 import customtkinter as ctk
 
 from memory import Memory, ExtendedMemory, DM41MemoryError, parse_data_line
-from gui.xm_file_dialog import XMFileDialog
-from gui.tab_common import (
+from gui.common.xm_file_dialog import XMFileDialog
+from gui.common.tab_common import (
     DANGER_BUTTON_KWARGS,
     fit_columns,
     build_caption_label,
@@ -48,7 +48,7 @@ logger = logging.getLogger(__name__)
 _EDITABLE_FILE_TYPES = (ExtendedMemory.TYPE_DATA, ExtendedMemory.TYPE_ASCII)
 
 # Distinct ttk style name for this tab's Treeview/scrollbar -- see
-# gui/tab_common.py's `style_treeview()` docstring for why this tab needs
+# gui/common/tab_common.py's `style_treeview()` docstring for why this tab needs
 # its own, separately-named ttk style rather than reusing the plain
 # "Treeview" style Data Registers configures.
 _TREE_STYLE = "XMFiles.Treeview"
@@ -154,7 +154,7 @@ class XMFilesTab(ctk.CTkFrame):
     def refresh_theme(self):
         """Re-applies theme-dependent ttk styling/colors after
         ctk.set_appearance_mode() changes elsewhere (e.g. Preferences) --
-        see gui/data_registers_tab.py's identical method for why this is
+        see gui/common/data_registers_tab.py's identical method for why this is
         needed at all (CustomTkinter's theme engine has no hook into
         ttk)."""
         self._stripe_bg = style_treeview(_TREE_STYLE)
@@ -169,7 +169,7 @@ class XMFilesTab(ctk.CTkFrame):
 
     def _on_tree_selected(self, event=None):
         """Gives the selected row a visible highlight, the same way (and
-        for the same reason) as gui/tab_common.py's
+        for the same reason) as gui/common/tab_common.py's
         `highlight_selected_row()` docstring (GitHub issue #22) explains.
         This tab only has one table (not two side by side like Data
         Registers), so there's no cross-tree exclusivity to manage --

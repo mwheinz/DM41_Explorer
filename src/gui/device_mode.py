@@ -14,7 +14,7 @@ import logging
 from pathlib import Path
 
 from memory import Memory
-from gui.dialog_common import ask_yes_no
+from gui.common.dialog_common import ask_yes_no
 
 logger = logging.getLogger(__name__)
 

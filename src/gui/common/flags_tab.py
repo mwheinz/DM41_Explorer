@@ -1,15 +1,15 @@
 """
 Flags tab: the 56 user/system flags (register d, 0x0e), editable, with
-the hardcoded names from gui/flag_names.py.
+the hardcoded names from gui/common/flag_names.py.
 """
 
 import logging
 import customtkinter as ctk
 
 from memory import Memory
-from gui.flag_names import FLAG_NAMES
-from gui.scroll_support import bind_touchpad_scroll
-from gui.tab_common import build_tab_header, CARD_KWARGS
+from gui.common.flag_names import FLAG_NAMES
+from gui.common.scroll_support import bind_touchpad_scroll
+from gui.common.tab_common import build_tab_header, CARD_KWARGS
 
 logger = logging.getLogger(__name__)
 

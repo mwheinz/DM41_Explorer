@@ -276,7 +276,9 @@ def main():
                 app.config_store.set_xrom_library_entries(mode, [])
                 app.xrom_libraries.apply()
             elif name == "key_assign_xrom":
-                from gui.key_assignment_edit_dialog import KeyAssignmentEditDialog
+                from gui.common.key_assignment_edit_dialog import (
+                    KeyAssignmentEditDialog,
+                )
 
                 dialog = KeyAssignmentEditDialog(
                     app,
@@ -315,7 +317,7 @@ def main():
                 dialog.destroy()
                 app.lift()
             elif name in ("alarm_add", "alarm_edit"):
-                from gui.alarm_edit_dialog import AlarmEditDialog
+                from gui.common.alarm_edit_dialog import AlarmEditDialog
 
                 tab = app.alarms_tab
                 if name == "alarm_add":

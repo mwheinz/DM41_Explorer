@@ -1,11 +1,11 @@
-"""The Flags tab's hardcoded names (gui/flag_names.py) must match the table
+"""The Flags tab's hardcoded names (gui/common/flag_names.py) must match the table
 in docs/flags.md, which documents them. The app itself never reads the doc
 (issue #45); this test is what keeps the two from drifting apart."""
 
 import re
 from pathlib import Path
 
-from gui.flag_names import FLAG_NAMES
+from gui.common.flag_names import FLAG_NAMES
 from memory import StatusRegisters
 
 DOCS_FLAGS = Path(__file__).resolve().parents[2] / "docs" / "flags.md"

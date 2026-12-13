@@ -1,6 +1,6 @@
 """
 Modal dialog for editing (or clearing) a single key's assignment, from
-gui/key_assignments_tab.py -- see that module's docstring for the overall
+gui/common/key_assignments_tab.py -- see that module's docstring for the overall
 tab design. This dialog itself never touches the Memory object; it hands
 the resolved assignment back to the caller via `on_save`, and signals a
 delete via `on_delete`, exactly like RegisterEditDialog.
@@ -24,14 +24,14 @@ import platform
 from tkinter import messagebox
 import customtkinter as ctk
 
-from gui.fonts import font_for
-from gui.dialog_common import (
+from gui.common.fonts import font_for
+from gui.common.dialog_common import (
     build_dialog_button_row,
     center_on_master,
     scaled,
     scaled_for,
 )
-from gui.contrast import SECONDARY_TEXT
+from gui.common.contrast import SECONDARY_TEXT
 from memory.mnemonics import (
     XROM_FIRST_BYTES,
     assignable_choices,

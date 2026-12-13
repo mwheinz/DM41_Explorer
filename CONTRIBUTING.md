@@ -92,7 +92,7 @@ logger = logging.getLogger(__name__)
 ```
 
 Always `__name__`, never the root logger directly — that's what makes a
-log line traceable back to the module that wrote it (`gui.hex_view_tab`,
+log line traceable back to the module that wrote it (`gui.common.hex_view_tab`,
 `memory.registers`, etc.) once more than a couple of modules are writing
 to the same file. `gui/app.py`'s `_setup_logging()` attaches the one
 handler everything shares (a rotating file at the location and level set

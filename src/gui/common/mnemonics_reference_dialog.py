@@ -10,7 +10,7 @@ assigning keys. gui/app.py keeps at most one open and raises it if the
 menu item is chosen again.
 
 Uses ttk.Treeview rather than CTkScrollableFrame, which doesn't receive
-macOS trackpad scroll events on its own (see gui/scroll_support.py).
+macOS trackpad scroll events on its own (see gui/common/scroll_support.py).
 """
 
 import logging
@@ -18,8 +18,12 @@ import platform
 
 import customtkinter as ctk
 
-from gui.dialog_common import fit_dialog, scaled, wrap_labels_to_width
-from gui.tab_common import apply_row_tags, build_tree_with_scrollbar, style_treeview
+from gui.common.dialog_common import fit_dialog, scaled, wrap_labels_to_width
+from gui.common.tab_common import (
+    apply_row_tags,
+    build_tree_with_scrollbar,
+    style_treeview,
+)
 from memory.mnemonic_doc import (
     mnemonic_reference_rows,
     substitution_rows,

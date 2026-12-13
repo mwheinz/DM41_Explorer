@@ -14,7 +14,7 @@ and the single newest program in memory doesn't need an explicit END of
 its own at all -- the permanent `.END.` sentinel can close it out instead.
 
 Uses a native ttk.Treeview rather than one CustomTkinter widget per row,
-like gui/data_registers_tab.py and gui/xm_files_tab.py, for speed with
+like gui/common/data_registers_tab.py and gui/common/xm_files_tab.py, for speed with
 many rows. There's no double-click-to-edit here -- but the selected
 rows can be exported to a standalone HP-41 program file (RAW, DAT, PPC,
 or TXT format -- see memory/program_files.py), so there is one
@@ -74,9 +74,9 @@ from memory import (
     decode_program_txt,
     split_programs,
 )
-from gui.fonts import font_spec
-from gui.window_geometry import scaled_width
-from gui.tab_common import (
+from gui.common.fonts import font_spec
+from gui.common.window_geometry import scaled_width
+from gui.common.tab_common import (
     DANGER_BUTTON_KWARGS,
     fit_columns,
     build_tab_header,
@@ -91,7 +91,7 @@ from gui.tab_common import (
 logger = logging.getLogger(__name__)
 
 # Distinct ttk style name for this tab's Treeview/scrollbar -- see
-# gui/tab_common.py's `style_treeview()` docstring for why this must NOT
+# gui/common/tab_common.py's `style_treeview()` docstring for why this must NOT
 # be the "Treeview"/"XMFiles.Treeview" style names the other two
 # Treeview-based tabs use.
 _TREE_STYLE = "Programs.Treeview"
@@ -165,7 +165,7 @@ class ProgramTab(ctk.CTkFrame):
     def refresh_theme(self):
         """Re-applies theme-dependent ttk styling/colors after
         ctk.set_appearance_mode() changes elsewhere (e.g. Preferences) --
-        see gui/data_registers_tab.py's identical method for why this is
+        see gui/common/data_registers_tab.py's identical method for why this is
         needed at all (CustomTkinter's theme engine has no hook into
         ttk)."""
         self._stripe_bg = style_treeview(_TREE_STYLE)
@@ -173,7 +173,7 @@ class ProgramTab(ctk.CTkFrame):
 
     def _on_tree_selected(self, event=None):
         """Gives the selected row a visible highlight, the same way (and
-        for the same reason) as gui/tab_common.py's
+        for the same reason) as gui/common/tab_common.py's
         `highlight_selected_row()` docstring (GitHub issue #22) explains.
         Purely cosmetic: it marks the rows Export/Remove act on."""
         highlight_selected_row(self._tree)
@@ -514,7 +514,7 @@ class ProgramTab(ctk.CTkFrame):
 
     def _remove_selected(self):
         """Header-button version of Remove, acting on whatever row is
-        currently selected -- same pattern as gui/xm_files_tab.py's own
+        currently selected -- same pattern as gui/common/xm_files_tab.py's own
         _remove_selected()/_remove_file(). Unlike Import, this is
         selection-driven: any program can be removed, not just the
         newest one (ProgramMemory.remove_program() closes up the gap that

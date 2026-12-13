@@ -31,9 +31,14 @@ from tkinter import filedialog, messagebox
 
 import customtkinter as ctk
 
-from gui.fonts import font_for
-from gui.contrast import SECONDARY_TEXT, WARNING_TEXT
-from gui.dialog_common import build_dialog_button_row, fit_dialog, scaled, scaled_for
+from gui.common.fonts import font_for
+from gui.common.contrast import SECONDARY_TEXT, WARNING_TEXT
+from gui.common.dialog_common import (
+    build_dialog_button_row,
+    fit_dialog,
+    scaled,
+    scaled_for,
+)
 from memory.xrom_import import (
     convert_file,
     save_user_library,

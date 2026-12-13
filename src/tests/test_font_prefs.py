@@ -13,7 +13,7 @@ pytest.importorskip("customtkinter")
 import customtkinter as ctk
 
 from config import FONT_ROLES, ProjectConfig
-from gui import fonts
+from gui.common import fonts
 from gui.preferences_dialog import (
     FONT_DEFAULT_LABEL,
     FONT_SIZE_DEFAULT_LABEL,

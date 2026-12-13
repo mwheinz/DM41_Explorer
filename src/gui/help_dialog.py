@@ -12,8 +12,8 @@ separate places), so if a shortcut is ever added, changed, or removed in
 import platform
 import customtkinter as ctk
 
-from gui.fonts import font_for
-from gui.dialog_common import fit_dialog, scaled
+from gui.common.fonts import font_for
+from gui.common.dialog_common import fit_dialog, scaled
 
 PLATFORM_SYSTEM = platform.system()
 
@@ -78,7 +78,7 @@ DIALOG_WIDTH = 460
 class KeyboardShortcutsDialog(ctk.CTkToplevel):
     """Blocking modal dialog that just lists every keyboard shortcut the
     app currently binds. Purely informational -- unlike the app's other
-    dialogs (see gui/dialog_common.py) there's no Cancel/primary pair,
+    dialogs (see gui/common/dialog_common.py) there's no Cancel/primary pair,
     just a single Close button."""
 
     def __init__(self, master):

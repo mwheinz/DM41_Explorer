@@ -1,5 +1,5 @@
 """
-Tests for gui/register_range_dialog.py's RegisterRangeDialog (GitHub issue
+Tests for gui/common/register_range_dialog.py's RegisterRangeDialog (GitHub issue
 #15: export register range) and RegisterImportLocationDialog (GitHub issue
 #14: import destination).
 
@@ -24,7 +24,10 @@ pytest.importorskip("customtkinter")
 from tkinter import messagebox
 import customtkinter as ctk
 
-from gui.register_range_dialog import RegisterRangeDialog, RegisterImportLocationDialog
+from gui.common.register_range_dialog import (
+    RegisterRangeDialog,
+    RegisterImportLocationDialog,
+)
 
 
 @pytest.fixture

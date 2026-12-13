@@ -3,7 +3,7 @@ Opening the main window at its remembered size and position, and saving
 them again as the user changes them (GitHub issues #42, #63 and #77).
 
 The rules for what size and position to use are the pure functions in
-gui/window_geometry.py; `WindowSizeKeeper` applies them to the live
+gui/common/window_geometry.py; `WindowSizeKeeper` applies them to the live
 window, and saves the size a moment after the user stops resizing, so it
 survives however the app ends (force quit, crash, a quit path that never
 reaches on_close()).
@@ -13,8 +13,8 @@ import logging
 
 import customtkinter as ctk
 
-from gui.screens import screen_rectangles
-from gui.window_geometry import (
+from gui.common.screens import screen_rectangles
+from gui.common.window_geometry import (
     geometry_string,
     initial_window_size,
     minimum_window_size,
@@ -55,7 +55,7 @@ class WindowSizeKeeper:
         less than what the tab bar and status bar ask for, and both grow
         with the application font. The opening size is the one saved at
         the last close if there is one, else a default scaled with the
-        font; see gui/window_geometry.py for the rules.
+        font; see gui/common/window_geometry.py for the rules.
         """
         window = self.window
         config = window.config_store

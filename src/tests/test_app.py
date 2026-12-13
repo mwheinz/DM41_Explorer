@@ -26,7 +26,7 @@ import gui.app as app_module
 import gui.connection as connection_module
 from gui.app import DM41ExplorerApp
 from memory.mnemonics import resolve, set_active_libraries, xrom_op
-from gui.overview_tab import xm_total_registers
+from gui.common.overview_tab import xm_total_registers
 
 
 def _write_prefs(path, **prefs):
@@ -1554,9 +1554,9 @@ def test_program_tab_exports_the_selected_programs_oldest_first(app, tmp_path):
     out = tmp_path / "two.raw"
     with (
         mock.patch(
-            "gui.program_tab.filedialog.asksaveasfilename", return_value=str(out)
+            "gui.common.program_tab.filedialog.asksaveasfilename", return_value=str(out)
         ) as ask,
-        mock.patch("gui.program_tab.messagebox.showinfo") as info,
+        mock.patch("gui.common.program_tab.messagebox.showinfo") as info,
     ):
         tab._export_selected()
 
@@ -1578,9 +1578,10 @@ def _export_first_program(app, path):
     app.update()
     with (
         mock.patch(
-            "gui.program_tab.filedialog.asksaveasfilename", return_value=str(path)
+            "gui.common.program_tab.filedialog.asksaveasfilename",
+            return_value=str(path),
         ),
-        mock.patch("gui.program_tab.messagebox.showinfo") as info,
+        mock.patch("gui.common.program_tab.messagebox.showinfo") as info,
     ):
         tab._export_selected()
     program = app.memory.programs.list_programs()[0]
@@ -1635,8 +1636,8 @@ def test_program_tab_remove_refuses_more_than_one_row(app):
     tab._tree.selection_set(("0", "1"))
 
     with (
-        mock.patch("gui.program_tab.messagebox.showinfo") as info,
-        mock.patch("gui.program_tab.messagebox.askyesno") as ask,
+        mock.patch("gui.common.program_tab.messagebox.showinfo") as info,
+        mock.patch("gui.common.program_tab.messagebox.askyesno") as ask,
     ):
         tab._remove_selected()
 
@@ -1658,10 +1659,12 @@ def _import_txt(app, tmp_path, text, *, answer=None):
     tab.render(app.memory)
     with (
         mock.patch(
-            "gui.program_tab.filedialog.askopenfilename", return_value=str(path)
+            "gui.common.program_tab.filedialog.askopenfilename", return_value=str(path)
         ),
-        mock.patch("gui.program_tab.messagebox.askyesno", return_value=answer) as ask,
-        mock.patch("gui.program_tab.messagebox.showinfo"),
+        mock.patch(
+            "gui.common.program_tab.messagebox.askyesno", return_value=answer
+        ) as ask,
+        mock.patch("gui.common.program_tab.messagebox.showinfo"),
     ):
         tab._import_program()
     return ask

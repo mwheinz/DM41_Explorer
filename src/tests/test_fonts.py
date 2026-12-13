@@ -1,4 +1,4 @@
-"""Tests for gui/fonts.py, the font roles (GitHub issue #61).
+"""Tests for gui/common/fonts.py, the font roles (GitHub issue #61).
 
 resolve_roles() is pure and needs no display; the apply()/font_for() tests
 need a real Tk display (Xvfb in CI/sandboxes), like test_app.py.
@@ -15,8 +15,8 @@ pytest.importorskip("customtkinter")
 import customtkinter as ctk
 
 from config import FONT_ROLES, ProjectConfig
-from gui import fonts
-from gui.fonts import (
+from gui.common import fonts
+from gui.common.fonts import (
     MIN_FONT_SIZE,
     FontSpec,
     PlatformDefaults,
@@ -24,9 +24,13 @@ from gui.fonts import (
     font_spec,
     resolve_roles,
 )
-from gui.dialog_common import scaled, scaled_for
-from gui.tab_common import build_tree_with_scrollbar, style_treeview, treeview_fonts
-from gui.window_geometry import BASE_FONT_SIZE, scaled_width
+from gui.common.dialog_common import scaled, scaled_for
+from gui.common.tab_common import (
+    build_tree_with_scrollbar,
+    style_treeview,
+    treeview_fonts,
+)
+from gui.common.window_geometry import BASE_FONT_SIZE, scaled_width
 
 DEFAULTS = PlatformDefaults(ui_family="Sans", mono_family="Mono", size=13)
 INSTALLED = {"Sans", "Mono", "Helvetica", "Menlo"}

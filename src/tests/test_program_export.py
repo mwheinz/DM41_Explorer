@@ -325,7 +325,7 @@ def test_decode_program_ppc_rejects_corrupt_checksum():
 # table and tokenizer are already exhaustively tested directly against
 # tower.txt/tower.raw in test_program_text.py; these tests only check the
 # file-format wrapping (bytes in, bytes out, DM41MemoryError instead of a
-# bare ValueError) that gui/program_tab.py's Export/Import dispatch relies
+# bare ValueError) that gui/common/program_tab.py's Export/Import dispatch relies
 # on, matching RAW/DAT/PPC's own coverage above.
 
 
@@ -361,7 +361,7 @@ def test_decode_program_txt_reads_towers_own_txt_file():
     # test_program_text.py's test_decode_program_txt_matches_tower_raw_bytes()
     # already checks at the program_text.py level; this confirms the
     # program_files.py wrapper reproduces it too, reading actual on-disk
-    # bytes exactly as gui/program_tab.py's Import handler would.
+    # bytes exactly as gui/common/program_tab.py's Import handler would.
     file_bytes = (DATA_DIR / "tower.txt").read_bytes()
     raw_bytes = decode_program_raw((DATA_DIR / "tower.raw").read_bytes())
     assert decode_program_txt(file_bytes) == raw_bytes
@@ -395,7 +395,7 @@ def test_decode_program_txt_rejects_uncompilable_text():
     # for this (see test_program_text.py); the program_files.py wrapper
     # must translate that into DM41MemoryError, matching
     # decode_program_raw()/decode_program_dat()'s own error type, so
-    # gui/program_tab.py's shared `except (OSError, DM41MemoryError)`
+    # gui/common/program_tab.py's shared `except (OSError, DM41MemoryError)`
     # handler actually catches it.
     with pytest.raises(DM41MemoryError):
         decode_program_txt(b'LBL "T1"\nNOTAREALINSTRUCTION\nEND\n')

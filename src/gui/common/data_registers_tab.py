@@ -8,7 +8,7 @@ took several seconds just to construct, and CTk widgets don't scale to
 that count the way a native table does -- see the app's startup-speed
 notes (gui/app.py) for the full story. ttk.Treeview also already receives
 macOS trackpad scroll events correctly on its own, so it doesn't need the
-CTkScrollableFrame workaround in gui/scroll_support.py.
+CTkScrollableFrame workaround in gui/common/scroll_support.py.
 """
 
 import logging
@@ -22,9 +22,12 @@ from memory import (
     format_data_line,
     parse_data_line,
 )
-from gui.register_edit_dialog import RegisterEditDialog
-from gui.register_range_dialog import RegisterRangeDialog, RegisterImportLocationDialog
-from gui.tab_common import (
+from gui.common.register_edit_dialog import RegisterEditDialog
+from gui.common.register_range_dialog import (
+    RegisterRangeDialog,
+    RegisterImportLocationDialog,
+)
+from gui.common.tab_common import (
     build_tab_header,
     build_tree_with_scrollbar,
     style_treeview,
@@ -110,7 +113,7 @@ class DataRegistersTab(ctk.CTkFrame):
         ctk.set_appearance_mode() changes elsewhere (e.g. Preferences --
         see gui/app.py's _on_preferences_saved()).
 
-        __init__ used to call gui/tab_common.py's `style_treeview()` once,
+        __init__ used to call gui/common/tab_common.py's `style_treeview()` once,
         at construction time, and nothing ever re-invoked it on a live
         theme change -- CTk's own theme engine has no hook into ttk (see
         that function's docstring). That's why this tab used to need a

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Scroll tuning bench for GitHub issue #29 -- a stock ttk.Treeview and a
-gui/scroll_support.py SmoothTreeview side by side, with every
+gui/common/scroll_support.py SmoothTreeview side by side, with every
 TreeScrollTuning knob live on screen.
 
 Run it from the repository root (it adds ./src to sys.path itself):
@@ -36,7 +36,7 @@ from tkinter import ttk
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
-from gui.scroll_support import (  # noqa: E402
+from gui.common.scroll_support import (  # noqa: E402
     TREE_SCROLL_TUNING,
     SmoothTreeview,
     decode_touchpad_delta,
@@ -234,8 +234,10 @@ class ScrollLab:
         scrollbar.pack(side="left", fill="y")
 
     def _install_trace_logging(self):
-        logging.getLogger("gui.scroll_support").addHandler(TextLogHandler(self._write))
-        logging.getLogger("gui.scroll_support").setLevel(logging.DEBUG)
+        logging.getLogger("gui.common.scroll_support").addHandler(
+            TextLogHandler(self._write)
+        )
+        logging.getLogger("gui.common.scroll_support").setLevel(logging.DEBUG)
 
     # -- behavior ----------------------------------------------------
 

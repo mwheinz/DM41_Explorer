@@ -11,9 +11,9 @@ import re
 import tkinter as tk
 import customtkinter as ctk
 
-from gui.fonts import font_spec
-from gui.screens import screen_rectangles
-from gui.window_geometry import centered_position, dialog_size, scaled_width
+from gui.common.fonts import font_spec
+from gui.common.screens import screen_rectangles
+from gui.common.window_geometry import centered_position, dialog_size, scaled_width
 
 logger = logging.getLogger(__name__)
 

@@ -14,16 +14,16 @@ from tkinter import ttk
 
 import customtkinter as ctk
 
-from gui.contrast import SECONDARY_TEXT
-from gui.dialog_common import build_dialog_button_row, fit_dialog
-from gui.fonts import font_for, font_spec, widget_scaling
-from gui.tab_common import (
+from gui.common.contrast import SECONDARY_TEXT
+from gui.common.dialog_common import build_dialog_button_row, fit_dialog
+from gui.common.fonts import font_for, font_spec, widget_scaling
+from gui.common.tab_common import (
     apply_row_tags,
     build_tree_with_scrollbar,
     highlight_selected_row,
     style_treeview,
 )
-from gui.window_geometry import scaled_row_height
+from gui.common.window_geometry import scaled_row_height
 
 PLATFORM_SYSTEM = platform.system()
 

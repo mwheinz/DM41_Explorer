@@ -5,8 +5,8 @@ Modal dialog for choosing a serial port to connect to the DM41L.
 import platform
 import customtkinter as ctk
 
-from gui.dialog_common import build_dialog_button_row, fit_dialog, scaled
-from gui.contrast import WARNING_TEXT
+from gui.common.dialog_common import build_dialog_button_row, fit_dialog, scaled
+from gui.common.contrast import WARNING_TEXT
 
 PLATFORM_SYSTEM = platform.system()
 

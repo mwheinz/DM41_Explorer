@@ -205,7 +205,9 @@ def _launch_with(prefs_file, monkeypatch, position, screen):
     data = json.loads(prefs_file.read_text())
     data.update(window_x=position[0], window_y=position[1])
     prefs_file.write_text(json.dumps(data))
-    monkeypatch.setattr("gui.window_state.screen_rectangles", lambda window: [screen])
+    monkeypatch.setattr(
+        "gui.common.window_state.screen_rectangles", lambda window: [screen]
+    )
     from gui.app import DM41ExplorerApp
 
     return DM41ExplorerApp()

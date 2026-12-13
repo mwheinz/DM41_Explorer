@@ -7,7 +7,7 @@ import pytest
 
 pytest.importorskip("customtkinter")
 
-from gui.program_tab import ProgramTab  # noqa: E402
+from gui.common.program_tab import ProgramTab  # noqa: E402
 
 
 def _label(name, text):

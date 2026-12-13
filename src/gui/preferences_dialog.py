@@ -24,11 +24,11 @@ import customtkinter as ctk
 
 from config import FONT_ROLES
 from memory import DeviceMode
-from gui import fonts
-from gui.fonts import font_for
-from gui.dialog_common import build_dialog_button_row, center_on_master, scaled
-from gui.font_family_dialog import FontFamilyDialog
-from gui.contrast import SECONDARY_TEXT, WARNING_TEXT
+from gui.common import fonts
+from gui.common.fonts import font_for
+from gui.common.dialog_common import build_dialog_button_row, center_on_master, scaled
+from gui.common.font_family_dialog import FontFamilyDialog
+from gui.common.contrast import SECONDARY_TEXT, WARNING_TEXT
 
 logger = logging.getLogger(__name__)
 
@@ -341,7 +341,7 @@ class PreferencesDialog(ctk.CTkToplevel):
                 row=row, column=0, sticky="w", padx=(0, 8), pady=(8, 0)
             )
             # A button opening a list, not a drop-down menu: Tk menus can't
-            # scroll on Linux -- see gui/font_family_dialog.py.
+            # scroll on Linux -- see gui/common/font_family_dialog.py.
             family_var = ctk.StringVar(value=family or FONT_DEFAULT_LABEL)
             ctk.CTkButton(
                 grid,

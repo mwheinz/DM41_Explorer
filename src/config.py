@@ -20,7 +20,7 @@ class PreferencesError(OSError):
     names the file; the underlying error is chained as __cause__."""
 
 
-# The font roles stored as "font_<role>" -- see gui/fonts.py (GitHub issue
+# The font roles stored as "font_<role>" -- see gui/common/fonts.py (GitHub issue
 # #61).
 FONT_ROLES = ("ui", "small", "title", "mono")
 
@@ -80,10 +80,10 @@ class ProjectConfig:
         "log_directory": str(Path.home()),
         "appearance_mode": "System",  # "System", "Light", "Dark"
         "color_theme": "blue",  # CustomTkinter built-in theme name (or a theme file's path)
-        "high_contrast": True,  # True = gui/contrast.py adjusts the theme's colors so text is readable
+        "high_contrast": True,  # True = gui/common/contrast.py adjusts the theme's colors so text is readable
         # The four font roles (GitHub issue #61), each [family, size, bold]:
         # "" / 0 = this platform's default family / size -- see
-        # gui/fonts.py. Replaces the old "font_family"/"font_size" pair,
+        # gui/common/fonts.py. Replaces the old "font_family"/"font_size" pair,
         # which load() migrates into "font_ui".
         "font_ui": ["", 0, False],
         "font_small": ["", 0, False],
@@ -296,7 +296,7 @@ class ProjectConfig:
 
     def font_role(self, role: str):
         """The stored (family, size, bold) of font role `role` (one of
-        FONT_ROLES). "" and 0 mean "this platform's default" -- gui/fonts.py
+        FONT_ROLES). "" and 0 mean "this platform's default" -- gui/common/fonts.py
         resolves them. A hand-edited value that can't be read falls back,
         part by part, to the default, so a bad preferences file cannot
         stop the app starting."""

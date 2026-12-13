@@ -9,8 +9,8 @@ from tkinter import messagebox
 import customtkinter as ctk
 
 from memory import Register, zero_register
-from gui.fonts import font_for
-from gui.dialog_common import build_dialog_button_row, center_on_master, scaled
+from gui.common.fonts import font_for
+from gui.common.dialog_common import build_dialog_button_row, center_on_master, scaled
 
 logger = logging.getLogger(__name__)
 

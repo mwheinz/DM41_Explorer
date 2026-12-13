@@ -1,4 +1,4 @@
-"""Tests for gui/screens.py, which lists the monitors so a saved window
+"""Tests for gui/common/screens.py, which lists the monitors so a saved window
 position can be checked (GitHub issue #63). What the platform reports
 can't be pinned down, so these check its shape and the fallback."""
 
@@ -8,7 +8,7 @@ pytest.importorskip("tkinter")
 
 import tkinter as tk
 
-from gui import screens
+from gui.common import screens
 
 
 @pytest.fixture

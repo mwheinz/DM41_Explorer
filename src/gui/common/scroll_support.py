@@ -119,8 +119,8 @@ def bind_touchpad_scroll(scrollable_frame):
 
 # Fallback pixels-per-row, used only when the Treeview's ttk style doesn't
 # report a rowheight (a bare ttk.Treeview that never went through
-# gui/tab_common.py's style_treeview(), e.g. in tools/scroll_lab.py).
-# Same base as gui/window_geometry.py's scaled_row_height().
+# gui/common/tab_common.py's style_treeview(), e.g. in tools/scroll_lab.py).
+# Same base as gui/common/window_geometry.py's scaled_row_height().
 DEFAULT_ROW_HEIGHT = 22
 
 # Set this to tune scrolling without editing code -- see
@@ -461,7 +461,7 @@ class SmoothTreeview(ttk.Treeview):
         view = self.yview() if axis is ScrollAxis.VERTICAL else self.xview()
         # Nothing is clipped on this axis, so there is nothing to scroll
         # to -- the same guard CTkScrollableFrame's own wheel handler
-        # uses, and the one gui/overview_tab.py needed added for
+        # uses, and the one gui/common/overview_tab.py needed added for
         # <TouchpadScroll> (a Tk view that already spans 0.0-1.0 will
         # still happily shift when told to).
         if view == (0.0, 1.0):
@@ -475,7 +475,7 @@ class SmoothTreeview(ttk.Treeview):
     def scroll_row_height(self) -> int:
         """Pixels per row, for turning trackpad pixels into rows: the
         tuning's own `row_height` if set, else the `rowheight` this
-        widget's ttk style reports (what gui/tab_common.py's
+        widget's ttk style reports (what gui/common/tab_common.py's
         style_treeview() computed from the application font size), else
         DEFAULT_ROW_HEIGHT."""
         if self.scroll_tuning.row_height > 0:

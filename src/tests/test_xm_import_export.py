@@ -1,7 +1,7 @@
 """
 Tests for GitHub issue #11 (import/export for XM Data/ASCII files and main
 memory data registers): the DATA/ASCII line format's GUI wiring in
-gui/xm_file_dialog.py, gui/xm_files_tab.py, and gui/data_registers_tab.py.
+gui/common/xm_file_dialog.py, gui/common/xm_files_tab.py, and gui/common/data_registers_tab.py.
 
 registers.format_data_line()/parse_data_line() and
 ExtendedMemory.add_file(data_lines=...)/get_data_lines() themselves are
@@ -29,9 +29,9 @@ from tkinter import messagebox
 import customtkinter as ctk
 
 from memory import Memory, ExtendedMemory, format_data_line
-from gui.xm_file_dialog import XMFileDialog
-from gui.xm_files_tab import XMFilesTab, _guess_file_type
-from gui.data_registers_tab import DataRegistersTab
+from gui.common.xm_file_dialog import XMFileDialog
+from gui.common.xm_files_tab import XMFilesTab, _guess_file_type
+from gui.common.data_registers_tab import DataRegistersTab
 
 DATA_DIR = Path(__file__).parent / "data"
 
@@ -190,7 +190,8 @@ def test_xm_export_file_writes_data_lines(root, tmp_path, monkeypatch):
 
     out_path = tmp_path / "MIXED.txt"
     monkeypatch.setattr(
-        "gui.xm_files_tab.filedialog.asksaveasfilename", lambda **k: str(out_path)
+        "gui.common.xm_files_tab.filedialog.asksaveasfilename",
+        lambda **k: str(out_path),
     )
     monkeypatch.setattr(messagebox, "showinfo", lambda *a, **k: None)
 
@@ -214,7 +215,8 @@ def test_xm_export_file_writes_ascii_records(root, tmp_path, monkeypatch):
 
     out_path = tmp_path / "NOTES.txt"
     monkeypatch.setattr(
-        "gui.xm_files_tab.filedialog.asksaveasfilename", lambda **k: str(out_path)
+        "gui.common.xm_files_tab.filedialog.asksaveasfilename",
+        lambda **k: str(out_path),
     )
     monkeypatch.setattr(messagebox, "showinfo", lambda *a, **k: None)
 
@@ -233,12 +235,12 @@ def test_xm_import_file_prefills_dialog_and_adds_on_save(root, tmp_path, monkeyp
     src_path = tmp_path / "myfile.txt"
     src_path.write_text("1.5\nHI\n0x50000000000000\n", encoding="ascii")
     monkeypatch.setattr(
-        "gui.xm_files_tab.filedialog.askopenfilename", lambda **k: str(src_path)
+        "gui.common.xm_files_tab.filedialog.askopenfilename", lambda **k: str(src_path)
     )
 
     created = {}
     monkeypatch.setattr(
-        "gui.xm_files_tab.XMFileDialog",
+        "gui.common.xm_files_tab.XMFileDialog",
         lambda master, on_save, **kwargs: created.update(
             master=master, on_save=on_save, kwargs=kwargs
         ),
@@ -319,12 +321,12 @@ def test_xm_import_prose_file_guesses_ascii_and_saves_correctly(
 
     src_path = DATA_DIR / "ALLCHRS.txt"
     monkeypatch.setattr(
-        "gui.xm_files_tab.filedialog.askopenfilename", lambda **k: str(src_path)
+        "gui.common.xm_files_tab.filedialog.askopenfilename", lambda **k: str(src_path)
     )
 
     created = {}
     monkeypatch.setattr(
-        "gui.xm_files_tab.XMFileDialog",
+        "gui.common.xm_files_tab.XMFileDialog",
         lambda master, on_save, **kwargs: created.update(
             on_save=on_save, kwargs=kwargs
         ),
@@ -401,7 +403,7 @@ def test_xm_import_duplicate_name_shows_error_not_silent_success(
 # ---- DataRegistersTab: Export / Import ----
 #
 # _export_registers()/_import_registers() now open RegisterRangeDialog /
-# RegisterImportLocationDialog (gui/register_range_dialog.py -- issues #15
+# RegisterImportLocationDialog (gui/common/register_range_dialog.py -- issues #15
 # and #14) before touching the filesystem or Memory; that dialog's own
 # validation is tested directly in test_register_range_dialog.py. These
 # tests monkeypatch the dialog classes to invoke their on_confirm callback
@@ -421,12 +423,13 @@ def test_data_registers_export_default_range_writes_every_register(
     r00, count = tab._current_range()
 
     monkeypatch.setattr(
-        "gui.data_registers_tab.RegisterRangeDialog",
+        "gui.common.data_registers_tab.RegisterRangeDialog",
         lambda master, cnt, on_confirm: on_confirm(0, cnt - 1),
     )
     out_path = tmp_path / "registers.txt"
     monkeypatch.setattr(
-        "gui.data_registers_tab.filedialog.asksaveasfilename", lambda **k: str(out_path)
+        "gui.common.data_registers_tab.filedialog.asksaveasfilename",
+        lambda **k: str(out_path),
     )
     monkeypatch.setattr(messagebox, "showinfo", lambda *a, **k: None)
 
@@ -450,12 +453,13 @@ def test_data_registers_export_partial_range_writes_only_that_range(
     assert count > 5  # sanity: simple.dm41 needs enough registers for this range
 
     monkeypatch.setattr(
-        "gui.data_registers_tab.RegisterRangeDialog",
+        "gui.common.data_registers_tab.RegisterRangeDialog",
         lambda master, cnt, on_confirm: on_confirm(2, 4),
     )
     out_path = tmp_path / "registers.txt"
     monkeypatch.setattr(
-        "gui.data_registers_tab.filedialog.asksaveasfilename", lambda **k: str(out_path)
+        "gui.common.data_registers_tab.filedialog.asksaveasfilename",
+        lambda **k: str(out_path),
     )
     monkeypatch.setattr(messagebox, "showinfo", lambda *a, **k: None)
 
@@ -481,10 +485,11 @@ def test_data_registers_import_default_location_overwrites_registers_on_confirm(
     in_path.write_text("\n".join(new_lines) + "\n", encoding="ascii")
 
     monkeypatch.setattr(
-        "gui.data_registers_tab.filedialog.askopenfilename", lambda **k: str(in_path)
+        "gui.common.data_registers_tab.filedialog.askopenfilename",
+        lambda **k: str(in_path),
     )
     monkeypatch.setattr(
-        "gui.data_registers_tab.RegisterImportLocationDialog",
+        "gui.common.data_registers_tab.RegisterImportLocationDialog",
         lambda master, cnt, import_count, on_confirm: on_confirm(0),
     )
     monkeypatch.setattr(messagebox, "askyesno", lambda *a, **k: True)
@@ -512,10 +517,11 @@ def test_data_registers_import_at_offset_only_overwrites_target_registers(
     in_path.write_text("7\n7\n7\n", encoding="ascii")  # 3 registers
 
     monkeypatch.setattr(
-        "gui.data_registers_tab.filedialog.askopenfilename", lambda **k: str(in_path)
+        "gui.common.data_registers_tab.filedialog.askopenfilename",
+        lambda **k: str(in_path),
     )
     monkeypatch.setattr(
-        "gui.data_registers_tab.RegisterImportLocationDialog",
+        "gui.common.data_registers_tab.RegisterImportLocationDialog",
         lambda master, cnt, import_count, on_confirm: on_confirm(2),
     )
     monkeypatch.setattr(messagebox, "askyesno", lambda *a, **k: True)
@@ -543,10 +549,11 @@ def test_data_registers_import_declines_on_cancel(root, tmp_path, monkeypatch):
     in_path.write_text("\n".join(new_lines) + "\n", encoding="ascii")
 
     monkeypatch.setattr(
-        "gui.data_registers_tab.filedialog.askopenfilename", lambda **k: str(in_path)
+        "gui.common.data_registers_tab.filedialog.askopenfilename",
+        lambda **k: str(in_path),
     )
     monkeypatch.setattr(
-        "gui.data_registers_tab.RegisterImportLocationDialog",
+        "gui.common.data_registers_tab.RegisterImportLocationDialog",
         lambda master, cnt, import_count, on_confirm: on_confirm(0),
     )
     monkeypatch.setattr(messagebox, "askyesno", lambda *a, **k: False)
@@ -568,7 +575,8 @@ def test_data_registers_import_rejects_empty_file(root, tmp_path, monkeypatch):
     in_path.write_text("", encoding="ascii")
 
     monkeypatch.setattr(
-        "gui.data_registers_tab.filedialog.askopenfilename", lambda **k: str(in_path)
+        "gui.common.data_registers_tab.filedialog.askopenfilename",
+        lambda **k: str(in_path),
     )
     errors = []
     monkeypatch.setattr(
@@ -576,7 +584,7 @@ def test_data_registers_import_rejects_empty_file(root, tmp_path, monkeypatch):
     )
     dialog_shown = []
     monkeypatch.setattr(
-        "gui.data_registers_tab.RegisterImportLocationDialog",
+        "gui.common.data_registers_tab.RegisterImportLocationDialog",
         lambda *a, **k: dialog_shown.append(1),
     )
 
@@ -603,7 +611,8 @@ def test_data_registers_import_rejects_invalid_line_with_line_number(
     in_path.write_text("\n".join(lines) + "\n", encoding="ascii")
 
     monkeypatch.setattr(
-        "gui.data_registers_tab.filedialog.askopenfilename", lambda **k: str(in_path)
+        "gui.common.data_registers_tab.filedialog.askopenfilename",
+        lambda **k: str(in_path),
     )
     errors = []
     monkeypatch.setattr(
@@ -611,7 +620,7 @@ def test_data_registers_import_rejects_invalid_line_with_line_number(
     )
     dialog_shown = []
     monkeypatch.setattr(
-        "gui.data_registers_tab.RegisterImportLocationDialog",
+        "gui.common.data_registers_tab.RegisterImportLocationDialog",
         lambda *a, **k: dialog_shown.append(1),
     )
 
@@ -650,11 +659,12 @@ def test_data_registers_import_dialog_receives_actual_import_count(
     in_path.write_text("1\n2\n3\n", encoding="ascii")
 
     monkeypatch.setattr(
-        "gui.data_registers_tab.filedialog.askopenfilename", lambda **k: str(in_path)
+        "gui.common.data_registers_tab.filedialog.askopenfilename",
+        lambda **k: str(in_path),
     )
     captured = {}
     monkeypatch.setattr(
-        "gui.data_registers_tab.RegisterImportLocationDialog",
+        "gui.common.data_registers_tab.RegisterImportLocationDialog",
         lambda master, cnt, import_count, on_confirm: captured.update(
             count=cnt, import_count=import_count
         ),

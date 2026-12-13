@@ -26,7 +26,7 @@ from engine.commands import (
     MemoryStringCommand,
     SetTimeCommand,
 )
-from gui.dialog_common import ask_yes_no
+from gui.common.dialog_common import ask_yes_no
 from gui.port_dialog import PortSelectionDialog
 
 logger = logging.getLogger(__name__)

@@ -1,7 +1,7 @@
 """
 Alarms tab: view, add, edit, and remove alarms (memory/alarms.py).
 
-Follows the same pattern gui/xm_files_tab.py established for GitHub issue
+Follows the same pattern gui/common/xm_files_tab.py established for GitHub issue
 #21 -- a single ttk.Treeview rather than one CTk widget per row, with
 Add/Edit/Remove living in the header and acting on whichever row is
 selected. Unlike XM files or programs, the buffer itself is always kept
@@ -14,8 +14,8 @@ from tkinter import messagebox
 import customtkinter as ctk
 
 from memory import Memory, DM41MemoryError
-from gui.alarm_edit_dialog import AlarmEditDialog
-from gui.tab_common import (
+from gui.common.alarm_edit_dialog import AlarmEditDialog
+from gui.common.tab_common import (
     DANGER_BUTTON_KWARGS,
     fit_columns,
     build_tab_header,
@@ -29,7 +29,7 @@ from gui.tab_common import (
 logger = logging.getLogger(__name__)
 
 # Distinct ttk style name for this tab's Treeview -- see
-# gui/tab_common.py's style_treeview() docstring for why each Treeview-
+# gui/common/tab_common.py's style_treeview() docstring for why each Treeview-
 # based tab needs its own, separately-named style.
 _TREE_STYLE = "Alarms.Treeview"
 
@@ -106,7 +106,7 @@ class AlarmsTab(ctk.CTkFrame):
 
     def refresh_theme(self):
         """Re-applies theme-dependent ttk styling/colors -- see
-        gui/xm_files_tab.py's identical method."""
+        gui/common/xm_files_tab.py's identical method."""
         self._stripe_bg = style_treeview(_TREE_STYLE)
         apply_row_tags(self._tree, self._stripe_bg)
 
@@ -125,7 +125,7 @@ class AlarmsTab(ctk.CTkFrame):
     def _selected_alarm(self):
         """The Alarm currently selected in the table, re-fetched fresh
         from Memory rather than cached -- same reasoning as
-        gui/xm_files_tab.py._selected_file(): an alarm's exact position
+        gui/common/xm_files_tab.py._selected_file(): an alarm's exact position
         can only be trusted as of the last render(), and start_addr is
         this tab's stable per-alarm identity (also used as each row's
         Treeview iid)."""
@@ -174,7 +174,7 @@ class AlarmsTab(ctk.CTkFrame):
         """Shared save path for Add and Edit. Editing is remove-then-add
         (no in-place resize -- an edit can change how many registers the
         entry needs, e.g. a longer message or a newly-added repeat
-        interval), the same pattern gui/xm_files_tab.py uses for XM files.
+        interval), the same pattern gui/common/xm_files_tab.py uses for XM files.
         Both steps run in one Memory.transaction(), so a rejected edit
         leaves the alarms exactly as they were, and the Treeview's rows
         (keyed by start_addr) still match them."""

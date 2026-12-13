@@ -12,7 +12,7 @@ wires them up.
 import logging
 from tkinter import Menu
 
-from gui.tools_actions import pack_memory
+from gui.common.tools_actions import pack_memory
 
 logger = logging.getLogger(__name__)
 

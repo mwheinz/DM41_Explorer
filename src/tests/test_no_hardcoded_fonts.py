@@ -1,6 +1,6 @@
 """Guard for GitHub issue #61: every font in src/gui comes from a font role.
 
-gui/fonts.py is the one place that builds fonts from a family and size;
+gui/common/fonts.py is the one place that builds fonts from a family and size;
 everything else asks it with font_for(role) or font_spec(role). This test
 reads the source of every other module in src/gui and fails on what would
 bypass that:
@@ -10,7 +10,7 @@ bypass that:
     tkfont.Font(family="Courier"), ...)
   * a font= given as a literal tuple or string (font=("Courier", 12))
   * a font family named in a string ("Courier", "Helvetica", ...), or one
-    of Tk's named fonts, which gui/fonts.py resolves
+    of Tk's named fonts, which gui/common/fonts.py resolves
 
 It reads the syntax tree, not the text, so comments and docstrings can
 still mention fonts.

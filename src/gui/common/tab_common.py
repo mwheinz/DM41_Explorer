@@ -5,10 +5,10 @@ visually over time.
 
 Originally just build_tab_header()/stripe_bg_color(); GitHub issue #25
 added the ttk.Treeview theming/construction/selection helpers below after
-a pylint duplicate-code (R0801) pass found gui/data_registers_tab.py,
-gui/hex_view_tab.py, gui/program_tab.py, and gui/xm_files_tab.py had each
+a pylint duplicate-code (R0801) pass found gui/common/data_registers_tab.py,
+gui/common/hex_view_tab.py, gui/common/program_tab.py, and gui/common/xm_files_tab.py had each
 grown their own near-identical copy of that machinery, and
-gui/overview_tab.py/gui/flags_tab.py/gui/key_assignments_tab.py had each
+gui/common/overview_tab.py/gui/common/flags_tab.py/gui/common/key_assignments_tab.py had each
 redefined the same CARD_FG/CARD_BORDER colors. A shared base class was
 considered instead of extending this module and rejected: every one of
 those tab classes already sits at or past pylint's own R0901 "too many
@@ -30,10 +30,10 @@ from pathlib import Path
 from tkinter import ttk, filedialog, messagebox
 import customtkinter as ctk
 
-from gui.fonts import font_for, font_spec, widget_scaling
-from gui.contrast import SECONDARY_TEXT
-from gui.scroll_support import SmoothTreeview
-from gui.window_geometry import scaled_row_height, scaled_width
+from gui.common.fonts import font_for, font_spec, widget_scaling
+from gui.common.contrast import SECONDARY_TEXT
+from gui.common.scroll_support import SmoothTreeview
+from gui.common.window_geometry import scaled_row_height, scaled_width
 
 logger = logging.getLogger(__name__)
 
@@ -63,25 +63,25 @@ DANGER_BUTTON_KWARGS = {
 }
 
 # Selected-row highlight for a ttk.Treeview -- see highlight_selected_row()
-# below and gui/data_registers_tab.py's _on_tree_selected() docstring
+# below and gui/common/data_registers_tab.py's _on_tree_selected() docstring
 # (GitHub issue #22) for why this is applied by hand via a per-item tag
 # rather than relying solely on ttk's own "selected" state map. Formerly a
-# separate identical copy in each of gui/data_registers_tab.py,
-# gui/program_tab.py, and gui/xm_files_tab.py.
+# separate identical copy in each of gui/common/data_registers_tab.py,
+# gui/common/program_tab.py, and gui/common/xm_files_tab.py.
 SELECTED_ROW_BG = "#1f6aa5"
 SELECTED_ROW_FG = "#ffffff"
 
-# Bordered/tinted "card" look shared by gui/overview_tab.py's summary
-# cards, gui/flags_tab.py's flag grid, and gui/key_assignments_tab.py's
+# Bordered/tinted "card" look shared by gui/common/overview_tab.py's summary
+# cards, gui/common/flags_tab.py's flag grid, and gui/common/key_assignments_tab.py's
 # default (unassigned) key cells.
 CARD_FG = ("gray92", "gray17")
 CARD_BORDER = ("gray80", "gray28")
 
-# gui/overview_tab.py's cards and gui/flags_tab.py's flag grid both build
+# gui/common/overview_tab.py's cards and gui/common/flags_tab.py's flag grid both build
 # their outer frame with this exact set of kwargs (border_width=1,
 # corner_radius=10 alongside the colors above) -- unpack with
 # `**CARD_KWARGS` rather than repeating the four keyword arguments at
-# each call site. gui/key_assignments_tab.py's key cells use CARD_FG/
+# each call site. gui/common/key_assignments_tab.py's key cells use CARD_FG/
 # CARD_BORDER directly instead, since their corner_radius (6, to suit a
 # much smaller cell) differs from this shared default.
 CARD_KWARGS = {
@@ -129,7 +129,7 @@ def style_treeview(style_name: str = "Treeview", *, selectable: bool = True) -> 
 
     `selectable=True` (the default) also maps ttk's own "selected" state
     to SELECTED_ROW_BG, as a harmless fallback -- see
-    gui/data_registers_tab.py's `_on_tree_selected()` docstring (GitHub
+    gui/common/data_registers_tab.py's `_on_tree_selected()` docstring (GitHub
     issue #22) for why the highlight that's actually visible comes from a
     hand-managed "selectedrow" tag instead (a per-item tag's background
     silently overrides this state map regardless of what it says, a
@@ -180,7 +180,7 @@ def build_tree_with_scrollbar(
     """Builds a ttk.Treeview plus the vertical tkinter.Scrollbar wired to
     it, both packed side-by-side filling `parent` -- the construction
     every Treeview-based tab here repeats (GitHub issues #21/#22's
-    native-table performance fix; see e.g. gui/data_registers_tab.py's
+    native-table performance fix; see e.g. gui/common/data_registers_tab.py's
     module docstring for why these tabs use ttk.Treeview instead of one
     CustomTkinter widget per row/cell at all).
 
@@ -196,7 +196,7 @@ def build_tree_with_scrollbar(
     NOT applied here -- see apply_row_tags() below -- since callers vary
     in exactly when they have a stripe color ready to apply.
 
-    The tree is a gui/scroll_support.py SmoothTreeview rather than a bare
+    The tree is a gui/common/scroll_support.py SmoothTreeview rather than a bare
     ttk.Treeview: a ttk.Treeview in every other respect (it only adds its
     own <MouseWheel>/<TouchpadScroll> bindings, and only on macOS), so
     that every table in the app gets the GitHub issue #29 scroll fix from
@@ -267,7 +267,7 @@ def build_tab_treeview(
 ):
     """Convenience wrapper for the common case of a tab with exactly one
     ttk.Treeview inside its own transparent "table_frame" --
-    gui/program_tab.py and gui/xm_files_tab.py, which otherwise ended up
+    gui/common/program_tab.py and gui/common/xm_files_tab.py, which otherwise ended up
     with an identical construction sequence (table_frame, style_treeview(),
     build_tree_with_scrollbar(), apply_row_tags()) still long enough to
     trip pylint's own duplicate-code (R0801) check against each other,
@@ -280,9 +280,9 @@ def build_tab_treeview(
     tag colors via `apply_row_tags()` -- all in one call. Returns
     (table_frame, tree).
 
-    NOT used by gui/data_registers_tab.py (two side-by-side trees sharing
+    NOT used by gui/common/data_registers_tab.py (two side-by-side trees sharing
     one stripe color, so the tag colors have to be applied to both at
-    once rather than per-tree) or gui/hex_view_tab.py (`selectmode="none"`,
+    once rather than per-tree) or gui/common/hex_view_tab.py (`selectmode="none"`,
     no oddrow/selectedrow tags at all -- it colors rows by memory region
     instead) -- both build their table_frame and call the lower-level
     pieces directly since this wrapper's one-tree-with-tags shape doesn't
@@ -304,8 +304,8 @@ def read_text_file_via_dialog(context: str, logger_obj: logging.Logger):
     in the failure case, an error is shown via messagebox and logged as
     `logger_obj.warning("Could not read %s for {context}: %s", path, e)`.
 
-    Shared by gui/data_registers_tab.py's `_import_registers()` and
-    gui/xm_files_tab.py's `_import_file()`, which differ only in what
+    Shared by gui/common/data_registers_tab.py's `_import_registers()` and
+    gui/common/xm_files_tab.py's `_import_file()`, which differ only in what
     `context` describes (e.g. "register import" vs. "XM file import")
     and what they do with the content afterward -- both need the
     *caller's* logger (not one local to this module) so the resulting
@@ -332,7 +332,7 @@ def clear_tree_for_render(tree: ttk.Treeview, header_label, memory) -> bool:
     (`memory` was None), False when render() should continue populating
     the table.
 
-    NOT used by gui/data_registers_tab.py (has to clear two side-by-side
+    NOT used by gui/common/data_registers_tab.py (has to clear two side-by-side
     trees, not one) -- see that tab's own render() for why."""
     tree.delete(*tree.get_children())
     if memory is None:
@@ -345,7 +345,7 @@ def apply_row_tags(trees, stripe_bg: str) -> None:
     """Configures the "oddrow"/"selectedrow" tag colors (see
     style_treeview()/highlight_selected_row()) on one or more
     ttk.Treeviews. `trees` may be a single Treeview or an iterable of them
-    -- gui/data_registers_tab.py applies the same colors to its two
+    -- gui/common/data_registers_tab.py applies the same colors to its two
     side-by-side tables at once. Called both at construction and from
     each tab's own `refresh_theme()`."""
     if isinstance(trees, ttk.Treeview):
@@ -362,7 +362,7 @@ def clear_selected_row_tag(tree: ttk.Treeview) -> None:
     position, not cached -- on whichever row in `tree` currently carries
     the "selectedrow" tag, if any. The first half of the GitHub issue #22
     highlight fix (see highlight_selected_row() below), factored out
-    separately so gui/data_registers_tab.py's own `_on_tree_selected()`
+    separately so gui/common/data_registers_tab.py's own `_on_tree_selected()`
     -- which has to do this across two side-by-side tables before
     re-tagging just one of them -- can reuse it too."""
     for pos, iid in enumerate(tree.get_children()):
@@ -398,7 +398,7 @@ def highlight_selected_row(tree: ttk.Treeview) -> None:
 def build_caption_label(master, text: str) -> ctk.CTkLabel:
     """A small explanatory caption placed just under a tab's header --
     the shared look (12pt, gray, left-justified, wrapped at 900px)
-    gui/key_assignments_tab.py and gui/program_tab.py each use for their
+    gui/common/key_assignments_tab.py and gui/common/program_tab.py each use for their
     own one-paragraph usage notes. Packed into `master` with the same
     padding both already used. Returns the label in case a caller wants
     to update its text later."""

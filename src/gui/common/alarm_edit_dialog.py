@@ -1,12 +1,12 @@
 """
 Modal dialog for adding or editing one alarm (memory/alarms.py).
 
-Mirrors gui/xm_file_dialog.py's shape: `on_save(kwargs)` is called with
+Mirrors gui/common/xm_file_dialog.py's shape: `on_save(kwargs)` is called with
 keyword arguments suitable for `Alarms.add_alarm()` if the user saves.
 `existing`, if given, is an Alarm already in memory -- its fields are used
 as the defaults; editing is implemented as remove-then-add at the tab
-level (see gui/alarms_tab.py._save_new_or_edited_alarm()), the same
-pattern gui/xm_files_tab.py already uses for XM files, since an edit can
+level (see gui/common/alarms_tab.py._save_new_or_edited_alarm()), the same
+pattern gui/common/xm_files_tab.py already uses for XM files, since an edit can
 change which registers (and how many) the entry needs.
 """
 
@@ -15,9 +15,9 @@ from tkinter import messagebox
 import customtkinter as ctk
 
 from memory import Alarm
-from gui.fonts import font_for
-from gui.dialog_common import build_dialog_button_row, center_on_master, scaled
-from gui.contrast import SECONDARY_TEXT
+from gui.common.fonts import font_for
+from gui.common.dialog_common import build_dialog_button_row, center_on_master, scaled
+from gui.common.contrast import SECONDARY_TEXT
 
 _TYPE_LABELS = {
     Alarm.TYPE_MESSAGE: "Message",
@@ -219,8 +219,8 @@ class AlarmEditDialog(ctk.CTkToplevel):
         # Save-time failures that can only be known once the write is
         # attempted (e.g. no room left in the alarm buffer, or an
         # over-length message/label) are caught and reported by the
-        # caller (see gui/alarms_tab.py._save_new_or_edited_alarm()),
-        # matching gui/xm_file_dialog.py's identical division of labor --
+        # caller (see gui/common/alarms_tab.py._save_new_or_edited_alarm()),
+        # matching gui/common/xm_file_dialog.py's identical division of labor --
         # this dialog only validates what it can check locally (the
         # date/time and repeat-interval parsing above).
         self._on_save(kwargs)

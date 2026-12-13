@@ -1,4 +1,4 @@
-"""Tests for gui/contrast.py and for the colors the GUI actually uses
+"""Tests for gui/common/contrast.py and for the colors the GUI actually uses
 (GitHub issue #42, item 1: "Improve the contrast of the colors used both in
 light and dark mode").
 
@@ -8,6 +8,7 @@ faint fails here instead of being noticed by eye.
 """
 
 import copy
+import importlib
 import json
 from pathlib import Path
 
@@ -17,8 +18,8 @@ pytest.importorskip("customtkinter")
 
 import customtkinter as ctk
 
-from gui import contrast
-from gui.contrast import (
+from gui.common import contrast
+from gui.common.contrast import (
     MIN_DISABLED_CONTRAST,
     MIN_TEXT_CONTRAST,
     SECONDARY_TEXT,
@@ -236,14 +237,14 @@ def test_shared_palette_text_is_readable_on_every_background(
 
 
 def test_card_background_constants_still_match_this_test():
-    from gui.tab_common import CARD_FG
+    from gui.common.tab_common import CARD_FG
 
     assert tuple(CARD_FG) == TEXT_BACKGROUNDS["card"]
 
 
 @pytest.mark.parametrize("mode", MODES)
 def test_key_assignments_tab_colors(mode):
-    from gui import key_assignments_tab as kat
+    from gui.common import key_assignments_tab as kat
 
     pairs = {
         "unassigned": (kat.UNASSIGNED_TEXT, kat.UNASSIGNED_FG),
@@ -258,7 +259,7 @@ def test_key_assignments_tab_colors(mode):
 
 @pytest.mark.parametrize("mode", MODES)
 def test_treeview_text_is_readable_on_stripes_and_selection(mode):
-    from gui import tab_common as tc
+    from gui.common import tab_common as tc
 
     fg = resolve(tc.TREEVIEW_FG, mode)
     for bg in (
@@ -271,8 +272,8 @@ def test_treeview_text_is_readable_on_stripes_and_selection(mode):
 
 @pytest.mark.parametrize("mode", MODES)
 def test_hex_view_region_tints_keep_the_row_text_readable(mode):
-    from gui import tab_common as tc
-    from gui.hex_view_tab import REGIONS
+    from gui.common import tab_common as tc
+    from gui.common.hex_view_tab import REGIONS
 
     fg = resolve(tc.TREEVIEW_FG, mode)
     for key, _label, light_bg, dark_bg in REGIONS:
@@ -285,7 +286,7 @@ def test_red_delete_buttons_do_not_depend_on_the_themes_text_color(mode):
     """The Remove buttons in the Programs, Alarms and XM Files tabs share
     DANGER_BUTTON_KWARGS. The gold and green themes' own button text is
     black, which would be 3.3:1 on this red."""
-    from gui.tab_common import DANGER_BUTTON_KWARGS as kw
+    from gui.common.tab_common import DANGER_BUTTON_KWARGS as kw
 
     assert contrast_ratio(kw["text_color"], kw["fg_color"]) >= MIN_TEXT_CONTRAST
     assert contrast_ratio(kw["text_color"], kw["hover_color"]) >= MIN_TEXT_CONTRAST
@@ -296,9 +297,9 @@ def test_red_delete_buttons_do_not_depend_on_the_themes_text_color(mode):
 
 
 def test_every_remove_button_uses_the_shared_danger_style():
-    src = Path(__file__).parent.parent / "gui"
-    for name in ("alarms_tab.py", "program_tab.py", "xm_files_tab.py"):
-        text = (src / name).read_text()
+    # Found through the modules, so the check follows them if they move (#91).
+    for name in ("alarms_tab", "program_tab", "xm_files_tab"):
+        text = Path(importlib.import_module(f"gui.common.{name}").__file__).read_text()
         assert "**DANGER_BUTTON_KWARGS" in text, name
         assert '"#a03e3e"' not in text, f"{name} still hard-codes the red"
 

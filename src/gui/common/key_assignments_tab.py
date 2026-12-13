@@ -7,7 +7,7 @@ program's own header instead), through KeyAssignments'
 get_assignment()/set_assignment()/delete_assignment() and ProgramMemory's
 get_program_for_key()/set_program_key_assignment()/
 clear_program_key_assignment() respectively (see
-gui/key_assignment_edit_dialog.py's "Program" tab).
+gui/common/key_assignment_edit_dialog.py's "Program" tab).
 
 **One keyboard at a time.** Both models assign the same 34 keys, but
 their physical keyboards lay them out differently (see
@@ -62,17 +62,17 @@ from memory.keyboard import (  # noqa: F401 -- re-exported for the tests
 )
 from memory.keyboard_pdf import write_key_assignments_pdf
 from memory.mnemonics import assignable_display_names
-from gui.fonts import font_for
-from gui.contrast import SECONDARY_TEXT
-from gui.key_assignment_edit_dialog import KeyAssignmentEditDialog
-from gui.scroll_support import bind_touchpad_scroll
-from gui.tab_common import (
+from gui.common.fonts import font_for
+from gui.common.contrast import SECONDARY_TEXT
+from gui.common.key_assignment_edit_dialog import KeyAssignmentEditDialog
+from gui.common.scroll_support import bind_touchpad_scroll
+from gui.common.tab_common import (
     build_tab_header,
     build_caption_label,
     CARD_FG,
     CARD_BORDER,
 )
-from gui.window_geometry import scaled_row_height
+from gui.common.window_geometry import scaled_row_height
 
 logger = logging.getLogger(__name__)
 

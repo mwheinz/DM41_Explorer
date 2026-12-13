@@ -1,6 +1,6 @@
 """
 Overview tab: status registers, the R00/.END. partition, and a summary of
-how memory is divided up. Flags live in their own tab (gui/flags_tab.py).
+how memory is divided up. Flags live in their own tab (gui/common/flags_tab.py).
 """
 
 import logging
@@ -14,10 +14,10 @@ from memory import (
     PRIMARY_DATA_END,
     MIN_SANE_R00,
 )
-from gui.fonts import font_for
-from gui.scroll_support import bind_touchpad_scroll
-from gui.contrast import SECONDARY_TEXT
-from gui.tab_common import CARD_KWARGS
+from gui.common.fonts import font_for
+from gui.common.scroll_support import bind_touchpad_scroll
+from gui.common.contrast import SECONDARY_TEXT
+from gui.common.tab_common import CARD_KWARGS
 
 logger = logging.getLogger(__name__)
 
