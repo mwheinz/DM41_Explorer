@@ -14,7 +14,14 @@ which is gitignored):
                                 line, unchanged, for opening in the app
     <stamp>[_label].timing.tsv  one row per read: time, offset, length
     <stamp>[_label].report.txt  line endings, control characters, spacing,
-                                header/EOF, timing gaps (also printed)
+                                header/EOF, timing gaps, and whether the dump
+                                is valid (also printed)
+
+Every dump is checked row by row and parsed with the app's parser, because
+the link can lose bytes without warning (#87). --compare FILE also compares
+its registers with another dump, e.g. one taken just before, to make sure
+two dumps agree. The exit status is 0 if all is well, 2 if the dump is
+invalid or incomplete, and 3 if it differs from --compare.
 
 DTR and RTS are held low by default; --dtr and --rts set them high. On a
 real PX-41CX no combination resets the calculator (#87).
@@ -35,6 +42,8 @@ from pathlib import Path
 
 import serial
 from serial.tools import list_ports
+
+from px41_verify import check_dump, compare_dumps, describe_differences
 
 BAUD = 115200
 PX41_USB_ID = (0x1A86, 0x7522)  # WCH CH340 variant used by the PX-41CX
@@ -270,9 +279,22 @@ def main(argv=None):
         default=None,
         help="stop after this long whatever arrives",
     )
+    ap.add_argument(
+        "--compare",
+        type=Path,
+        help="another dump whose registers this one must match",
+    )
     ap.add_argument("--dtr", choices=("low", "high"), default="low")
     ap.add_argument("--rts", choices=("low", "high"), default="low")
     args = ap.parse_args(argv)
+
+    reference = None
+    if args.compare:
+        reference = check_dump(args.compare.read_bytes())
+        if not reference.ok:
+            print(f"{args.compare} is not a valid dump itself:", file=sys.stderr)
+            print(reference.summary(), file=sys.stderr)
+            return 2
 
     port = wait_for_port(args.port, args.wait)
     if not port:
@@ -304,6 +326,8 @@ def main(argv=None):
     report = analyze(
         data, chunks, end_reason, port, dtr, rts, lines_before, lines_after
     )
+    status, check_lines = verify(data, reference, args.compare)
+    report += check_lines
     print("\n".join(report))
     if not data:
         print("Nothing received; no files written.")
@@ -329,7 +353,24 @@ def main(argv=None):
     print("Wrote:")
     for p in written:
         print(f"  {p}")
-    return 0
+    return status
+
+
+def verify(data, reference=None, reference_path=None):
+    """Check a captured dump; returns (exit status, report lines)."""
+    dump = dump_slice(data)
+    if dump is None:
+        return 2, ["", "DUMP IS INCOMPLETE: no PX41 ... EOF in what arrived."]
+    check = check_dump(dump)
+    lines = ["", check.summary()]
+    if not check.ok:
+        return 2, lines
+    if reference is None:
+        return 0, lines
+    differences = compare_dumps(reference.memory, check.memory)
+    lines.append(f"Compared with {reference_path}:")
+    lines += ["  " + line for line in describe_differences(differences)]
+    return (3 if differences else 0), lines
 
 
 if __name__ == "__main__":

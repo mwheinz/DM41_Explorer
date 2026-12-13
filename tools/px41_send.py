@@ -26,12 +26,21 @@ It writes into the output folder (default src/scratch/px41/, gitignored):
     <stamp>[_label].timing.tsv  when each line was written and each read came
     <stamp>[_label].report.txt  what was sent and received (also printed)
 
-Afterwards, check the calculator, then capture a dump and compare it with
-what was sent.
+LOAD checks nothing and answers OK even when a line arrived damaged (#87,
+7.4), so --verify checks the load: the file is checked before sending, and
+afterwards the script asks for COM, DUMP, captures it into the same folder
+(<stamp>[_label].verify.raw/.px41) and compares its registers with what was
+sent. The CPU's special registers (A, B, C, M, N, G, S) are not compared,
+as LOAD does not set them all. The exit status is 0 if the load is verified
+(or not checked), 2 if a file or the verifying dump is invalid, and 3 if
+the calculator's registers differ from what was sent: send again.
+
+Without --verify, check the calculator, then capture a dump and compare it
+with what was sent.
 
 Usage (from the repository root):
 
-    dm41-venv/bin/python tools/px41_send.py FILE [--label baseline] [--line-pause 0.1]
+    dm41-venv/bin/python tools/px41_send.py FILE --verify [--label restore]
 """
 
 import argparse
@@ -46,11 +55,14 @@ import serial
 from px41_capture import (
     BAUD,
     DEFAULT_OUT,
+    capture,
+    dump_slice,
     modem_lines,
     open_port,
     split_lines,
     wait_for_port,
 )
+from px41_verify import check_dump, compare_dumps, describe_differences
 
 ENDINGS = {"lf": b"\n", "crlf": b"\r\n", "cr": b"\r"}
 # A register row: an address, then registers, separated by spaces.
@@ -232,6 +244,11 @@ def main(argv=None):
     ap.add_argument(
         "--yes", action="store_true", help="start on Enter, without typing SEND"
     )
+    ap.add_argument(
+        "--verify",
+        action="store_true",
+        help="afterwards, capture a DUMP and compare it with what was sent",
+    )
     args = ap.parse_args(argv)
 
     data = args.file.read_bytes()
@@ -259,6 +276,13 @@ def main(argv=None):
     if not lines:
         print("Nothing to send.", file=sys.stderr)
         return 1
+    expected = None
+    if args.verify:
+        expected = check_dump(b"".join(lines))
+        if not expected.ok:
+            print("Not sending: the file is not a valid PX-41CX dump.", file=sys.stderr)
+            print(expected.summary(), file=sys.stderr)
+            return 2
     print(
         f"About to send {args.file}" + (f" ({', '.join(options)})" if options else "")
     )
@@ -337,7 +361,57 @@ def main(argv=None):
     print("Wrote:")
     for p in written_paths:
         print(f"  {p}")
-    print("Now note what the calculator shows, then capture a dump to compare.")
+    if not args.verify:
+        print("Now note what the calculator shows, then capture a dump to compare.")
+        return 0
+    if end.startswith("port lost"):
+        print("Cannot verify: the port was lost during the load.", file=sys.stderr)
+        return 2
+    if received.strip() != b"OK":
+        print(f"Warning: the calculator answered {received!r}, not OK.")
+    return verify_load(port, expected, args.out, base)
+
+
+def verify_load(port, expected, out, base):
+    """Capture a DUMP and compare it with what was sent; returns the exit status."""
+    try:
+        ser = open_port(port, dtr=False, rts=False)
+    except (OSError, serial.SerialException) as exc:
+        print(f"Cannot verify: could not reopen {port}: {exc}", file=sys.stderr)
+        return 2
+    print()
+    print("To verify, choose COM, DUMP on the calculator (Ctrl-C to stop).", flush=True)
+    data, _chunks, end = capture(ser, idle_after_eof=3.0, max_seconds=None)
+    try:
+        ser.close()
+    except (OSError, serial.SerialException):
+        pass
+    print()
+    if data:
+        out.joinpath(f"{base}.verify.raw").write_bytes(data)
+    dump = dump_slice(data)
+    if dump is None:
+        print(f"NOT VERIFIED: no complete dump arrived ({end}).")
+        return 2
+    out.joinpath(f"{base}.verify.px41").write_bytes(dump)
+    check = check_dump(dump)
+    if not check.ok:
+        print("NOT VERIFIED: the verifying dump itself is damaged; dump again with")
+        print("tools/px41_capture.py --compare <the file you sent>.")
+        print(check.summary())
+        return 2
+    differences = compare_dumps(expected.memory, check.memory)
+    lines = describe_differences(differences)
+    with out.joinpath(f"{base}.report.txt").open("a") as report_file:
+        report_file.write("\nVerification dump:\n" + "\n".join(lines) + "\n")
+    if differences:
+        print("LOAD FAILED VERIFICATION: the calculator does not hold what was sent.")
+        print("\n".join(lines))
+        print("Send the file again.")
+        return 3
+    print(
+        f"Load verified: all {check.register_rows} register rows match what was sent."
+    )
     return 0
 
 
