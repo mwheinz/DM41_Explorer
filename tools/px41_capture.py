@@ -35,8 +35,13 @@ real PX-41CX no combination resets the calculator (#87).
 
 Usage (from the repository root):
 
-    dm41-venv/bin/python tools/px41_capture.py [--port /dev/ttyUSB0] [--label after_memory_lost]
+    dm41-venv/bin/python tools/px41_capture.py [--port PORT] [--label after_memory_lost]
     dm41-venv/bin/python tools/px41_capture.py --repeat 20 --label loss-xhci [--compare FILE]
+
+The port is found by its USB ID, so --port is rarely needed. It is
+/dev/cu.wchusbserial<location> on macOS, once WCH's CH34xVCPDriver is
+approved under System Settings, General, Login Items & Extensions; and
+/dev/ttyUSB0 or similar on Linux.
 """
 
 import argparse
