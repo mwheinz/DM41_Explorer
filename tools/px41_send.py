@@ -3,12 +3,14 @@
 LOAD replaces the calculator's whole memory, so capture a dump first
 (tools/px41_capture.py) to restore from.
 
-The script waits for the calculator's USB-serial port, opens it at 115200 8N1
-and shows what it is about to send. Choose COM, LOAD on the calculator, then
-type SEND and press Enter. The file goes out one line at a time with a pause
-after each line (0.1 s by default, the figure Martin Krischik's Send.py
-uses), and optionally a pause after each byte. Anything the calculator sends
-back, during the transfer or for a few seconds after it, is recorded.
+The script shows what it is about to send. Put the switch on RUN, choose COM,
+LOAD on the calculator, then type SEND and press Enter; only then does it find
+the calculator's USB-serial port and open it at 115200 8N1, because moving the
+switch takes the calculator off USB for a moment. The file goes out one line
+at a time with a pause after each line (0.1 s by default, the figure Martin
+Krischik's Send.py uses), and optionally a pause after each byte. Anything
+the calculator sends back, during the transfer or for a few seconds after
+it, is recorded.
 
 Options change what is sent, to test what LOAD accepts; the file on disk is
 never changed:
@@ -55,7 +57,7 @@ import serial
 from px41_capture import (
     BAUD,
     DEFAULT_OUT,
-    capture,
+    open_and_capture,
     dump_slice,
     modem_lines,
     open_port,
@@ -288,6 +290,20 @@ def main(argv=None):
     )
     print("\n".join(describe(lines, args.line_pause, args.byte_pause)))
 
+    # Ask before opening the port: moving the switch off FLASH takes the
+    # calculator off USB for a moment, which would close a port opened
+    # earlier (#87).
+    print("LOAD replaces the calculator's memory; have a dump to restore from.")
+    prompt = "Put the switch on RUN, choose COM, LOAD on the calculator, then "
+    try:
+        if args.yes:
+            input(prompt + "press Enter: ")
+        elif input(prompt + "type SEND and press Enter: ").strip().upper() != "SEND":
+            print("Not sent.")
+            return 1
+    except (KeyboardInterrupt, EOFError):
+        print("\nNot sent.")
+        return 1
     port = wait_for_port(args.port, args.wait)
     if not port:
         print("The port did not appear.", file=sys.stderr)
@@ -299,20 +315,11 @@ def main(argv=None):
         return 1
     before = modem_lines(ser)
     print(f"Port open: {port}.")
-    print("LOAD replaces the calculator's memory; have a dump to restore from.")
-    prompt = "Choose COM, LOAD on the calculator, then "
     try:
-        if args.yes:
-            input(prompt + "press Enter: ")
-        elif input(prompt + "type SEND and press Enter: ").strip().upper() != "SEND":
-            print("Not sent.")
-            ser.close()
-            return 1
-    except (KeyboardInterrupt, EOFError):
-        print("\nNot sent.")
-        ser.close()
+        ser.reset_input_buffer()  # anything from before LOAD is not a reply
+    except (OSError, serial.SerialException) as exc:
+        print(f"Not sent: lost {port} ({exc}). Run this again.", file=sys.stderr)
         return 1
-    ser.reset_input_buffer()  # anything from before LOAD is not a reply
 
     stamp = datetime.datetime.now().strftime("%Y-%m-%d_%H%M%S")
     written, received, reads, end = send(
@@ -369,23 +376,24 @@ def main(argv=None):
         return 2
     if received.strip() != b"OK":
         print(f"Warning: the calculator answered {received!r}, not OK.")
-    return verify_load(port, expected, args.out, base)
+    return verify_load(args.port, args.wait, expected, args.out, base)
 
 
-def verify_load(port, expected, out, base):
+def verify_load(explicit, wait, expected, out, base):
     """Capture a DUMP and compare it with what was sent; returns the exit status."""
-    try:
-        ser = open_port(port, dtr=False, rts=False)
-    except (OSError, serial.SerialException) as exc:
-        print(f"Cannot verify: could not reopen {port}: {exc}", file=sys.stderr)
-        return 2
     print()
-    print("To verify, choose COM, DUMP on the calculator (Ctrl-C to stop).", flush=True)
-    data, _chunks, end = capture(ser, idle_after_eof=3.0, max_seconds=None)
-    try:
-        ser.close()
-    except (OSError, serial.SerialException):
-        pass
+    port, data, _chunks, end, _before, _after = open_and_capture(
+        explicit,
+        wait,
+        dtr=False,
+        rts=False,
+        idle_after_eof=3.0,
+        max_seconds=None,
+        ready="To verify, choose COM, DUMP on the calculator (Ctrl-C to stop).",
+    )
+    if not port:
+        print("Cannot verify: the port is gone.", file=sys.stderr)
+        return 2
     print()
     if data:
         out.joinpath(f"{base}.verify.raw").write_bytes(data)

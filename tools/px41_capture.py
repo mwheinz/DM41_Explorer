@@ -164,6 +164,45 @@ def capture(ser, idle_after_eof, max_seconds):
         return bytes(data), chunks, "Ctrl-C"
 
 
+def open_and_capture(explicit, wait, dtr, rts, idle_after_eof, max_seconds, ready):
+    """Find and open the port, then capture, reopening it if it drops out early.
+
+    The calculator leaves USB for a moment when its RUN/FLASH switch moves,
+    and a VM can take the device; if that happens before any byte arrives,
+    wait for the port to come back and open it again (#87). ready is printed
+    each time the port is open.
+
+    Returns (port, data, chunks, end_reason, lines_before, lines_after), with
+    port None if it never appeared or could not be opened."""
+    while True:
+        port = wait_for_port(explicit, wait)
+        if not port:
+            print("The port did not appear.", file=sys.stderr)
+            return None, b"", [], "port did not appear", "", ""
+        try:
+            ser = open_port(port, dtr, rts)
+        except (OSError, serial.SerialException) as exc:
+            print(f"Could not open {port}: {exc}", file=sys.stderr)
+            return None, b"", [], f"could not open: {exc}", "", ""
+        lines_before = modem_lines(ser)
+        print(f"Port open: {port}. {ready}", flush=True)
+        data, chunks, end_reason = capture(ser, idle_after_eof, max_seconds)
+        lost = end_reason.startswith("port lost")
+        lines_after = modem_lines(ser) if not lost else "(port gone)"
+        try:
+            ser.close()
+        except (OSError, serial.SerialException):
+            pass
+        if not (lost and not data):
+            return port, data, chunks, end_reason, lines_before, lines_after
+        print(
+            f"The port went away before anything arrived ({end_reason}): the "
+            "switch was moved, or another program (a VM?) took the calculator.",
+            flush=True,
+        )
+        time.sleep(1.0)  # let the old device node go before looking again
+
+
 def split_lines(data):
     """Split on CRLF, LF or CR, keeping no endings."""
     return re.split(rb"\r\n|\n|\r", data)
@@ -379,32 +418,20 @@ def capture_one(args, reference, reference_path, label):
 
     Returns (status, check): the exit status for this dump (None if stopped
     by Ctrl-C or the port never appeared) and its DumpCheck (or None)."""
-    port = wait_for_port(args.port, args.wait)
-    if not port:
-        print("The port did not appear.", file=sys.stderr)
-        return None, None
     dtr, rts = args.dtr == "high", args.rts == "high"
-    try:
-        ser = open_port(port, dtr, rts)
-    except (OSError, serial.SerialException) as exc:
-        print(f"Could not open {port}: {exc}", file=sys.stderr)
-        return None, None
-    lines_before = modem_lines(ser)
-    print(
-        f"Port open: {port}. Choose COM, DUMP on the calculator (Ctrl-C to stop).",
-        flush=True,
-    )
-
     stamp = datetime.datetime.now().strftime("%Y-%m-%d_%H%M%S")
-    data, chunks, end_reason = capture(ser, args.idle, args.max_seconds)
-    print()
-    lines_after = (
-        modem_lines(ser) if not end_reason.startswith("port lost") else "(port gone)"
+    port, data, chunks, end_reason, lines_before, lines_after = open_and_capture(
+        args.port,
+        args.wait,
+        dtr,
+        rts,
+        args.idle,
+        args.max_seconds,
+        "Choose COM, DUMP on the calculator (Ctrl-C to stop).",
     )
-    try:
-        ser.close()
-    except (OSError, serial.SerialException):
-        pass
+    if not port:
+        return None, None
+    print()
 
     report = analyze(
         data, chunks, end_reason, port, dtr, rts, lines_before, lines_after
