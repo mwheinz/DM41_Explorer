@@ -1,7 +1,7 @@
 """
-Regression test for gui/xm_files_tab.py's edit-save path
+Regression test for gui/common/xm_files_tab.py's edit-save path
 (_save_new_or_edited_file()) -- the same class of bug fixed in
-gui/alarms_tab.py (see test_alarms_tab.py): editing is implemented as
+gui/common/alarms_tab.py (see test_alarms_tab.py): editing is implemented as
 remove_file(old) then add_file(new) (required in that order -- see
 add_file()'s own docstring on why the old entry must already be gone for
 its duplicate-name check to allow editing a file under its own unchanged
@@ -25,7 +25,7 @@ from tkinter import messagebox
 import customtkinter as ctk
 
 from memory import Memory, ExtendedMemory
-from gui.xm_files_tab import XMFilesTab
+from gui.common.xm_files_tab import XMFilesTab
 
 DATA_DIR = Path(__file__).parent / "data"
 

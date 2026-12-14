@@ -1,4 +1,4 @@
-"""Tests for gui/scroll_support.py -- the GitHub issue #29 Treeview
+"""Tests for gui/common/scroll_support.py -- the GitHub issue #29 Treeview
 scrolling fix and its tuning.
 
 The arithmetic (RowAccumulator, the environment parsing, the delta
@@ -18,7 +18,7 @@ pytest.importorskip("tkinter")
 import tkinter
 from tkinter import ttk
 
-from gui.scroll_support import (
+from gui.common.scroll_support import (
     DEFAULT_ROW_HEIGHT,
     RowAccumulator,
     ScrollAxis,
@@ -130,10 +130,10 @@ def test_nonsensical_numbers_fall_back_to_something_usable():
 
 
 def test_the_handler_is_macos_only_unless_told_otherwise(monkeypatch):
-    monkeypatch.setattr("gui.scroll_support.PLATFORM_SYSTEM", "Linux")
+    monkeypatch.setattr("gui.common.scroll_support.PLATFORM_SYSTEM", "Linux")
     assert not TreeScrollTuning().applies()
     assert TreeScrollTuning(everywhere=True).applies()
-    monkeypatch.setattr("gui.scroll_support.PLATFORM_SYSTEM", "Darwin")
+    monkeypatch.setattr("gui.common.scroll_support.PLATFORM_SYSTEM", "Darwin")
     assert TreeScrollTuning().applies()
 
 
@@ -181,7 +181,7 @@ def test_the_stock_binding_is_suppressed(root):
 
 
 def test_the_row_height_comes_from_the_ttk_style(root):
-    """What gui/tab_common.py's style_treeview() sets from the
+    """What gui/common/tab_common.py's style_treeview() sets from the
     application font size, so a bigger font scrolls proportionally."""
     ttk.Style(root).configure("Tall.Treeview", rowheight=44)
     tree = _tree(root, style="Tall.Treeview")
@@ -201,7 +201,7 @@ def test_the_tuning_can_override_the_style(root):
 def test_nothing_is_bound_off_macos(root, monkeypatch):
     """Linux and Windows keep their stock bindings -- this is a macOS
     fix, and their wheel conventions differ."""
-    monkeypatch.setattr("gui.scroll_support.PLATFORM_SYSTEM", "Linux")
+    monkeypatch.setattr("gui.common.scroll_support.PLATFORM_SYSTEM", "Linux")
     tree = _tree(root, TreeScrollTuning())
     assert not tree.bind()
 

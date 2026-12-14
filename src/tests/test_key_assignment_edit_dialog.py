@@ -1,4 +1,4 @@
-"""Tests for gui/key_assignment_edit_dialog.py's KeyAssignmentEditDialog.
+"""Tests for gui/common/key_assignment_edit_dialog.py's KeyAssignmentEditDialog.
 
 Two areas: the pre-existing Function tab typed-input normalization
 (GitHub issue #17) -- typing a lowercase or ASCII-approximated function
@@ -25,7 +25,7 @@ pytest.importorskip("customtkinter")
 from tkinter import messagebox
 import customtkinter as ctk
 
-from gui.key_assignment_edit_dialog import KeyAssignmentEditDialog
+from gui.common.key_assignment_edit_dialog import KeyAssignmentEditDialog
 from memory import DM41L, DM41X, KeyAssignment
 from memory.mnemonics import set_active_libraries
 from memory.xrom_library import active_set, builtin_xrom_names, load_libraries

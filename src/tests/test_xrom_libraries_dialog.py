@@ -1,4 +1,4 @@
-"""Tests for gui/xrom_libraries_dialog.py, the XROM library manager (GitHub
+"""Tests for gui/common/xrom_libraries_dialog.py, the XROM library manager (GitHub
 issue #53): the rows it lists, ticking and ordering them, importing and
 removing user libraries, the conflict panel, and what it hands back.
 
@@ -18,7 +18,7 @@ from tkinter import messagebox
 import customtkinter as ctk
 
 from config import ProjectConfig
-from gui.xrom_libraries_dialog import LibraryDetailsDialog, XromLibrariesDialog
+from gui.common.xrom_libraries_dialog import LibraryDetailsDialog, XromLibrariesDialog
 from memory import DeviceMode
 from memory.xrom_import import user_library_paths
 

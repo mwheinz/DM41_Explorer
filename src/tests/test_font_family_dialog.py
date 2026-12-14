@@ -13,8 +13,8 @@ pytest.importorskip("customtkinter")
 
 import customtkinter as ctk
 
-from gui import fonts
-from gui.font_family_dialog import FontFamilyDialog
+from gui.common import fonts
+from gui.common.font_family_dialog import FontFamilyDialog
 
 DEFAULT = "System Default"
 FAMILIES = ["Andale Mono", "Courier New", "Helvetica", "Menlo", "Times"]

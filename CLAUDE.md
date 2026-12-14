@@ -74,20 +74,30 @@ its issue ("Part of #61.", "Fifth step of #61."). Wrap at ~72 columns.
   functions.
 - `engine/` -- serial console protocol (`SerialManager`, `CommandEngine`,
   command classes). `tools/fake_dm41_device.py` fakes a device on a pty.
-- `gui/` -- CustomTkinter app; `app.py` is the entry point and main
-  window, one module per tab/dialog. The window's helpers each have their
-  own module (#77): `connection.py` (serial, Connect menu), `menus.py`,
-  `device_mode.py` (mode switching), `state_files.py` (open/save),
-  `tools_actions.py` (Pack, XROM libraries) and `window_state.py`. All fonts come from the roles in `gui/fonts.py`
-  (`font_for(role)`); `test_no_hardcoded_fonts.py` fails on any literal
-  family/size/`CTkFont(...)` elsewhere in `gui/`.
+- `gui/` -- CustomTkinter app, one module per tab/dialog, split so a
+  second app (PX41_Explorer, #87) can share the window (#91).
+  `gui/app.py` is only the entry point; it runs `gui/dm41/app.py`.
+  - `gui/common/` -- the window every app shares: `main_window.py`
+    (`MainWindow`: tabs, status bar, memory buffer, mode, Preferences,
+    shutdown, plus hooks an app overrides), the tabs and dialogs, and the
+    window's helpers (#77): `menus.py`, `device_mode.py` (mode
+    switching), `state_files.py` (open/save), `tools_actions.py` (Pack,
+    XROM libraries), `window_state.py`. It must not import `gui.dm41` or
+    `engine` (`test_gui_package_boundaries.py`).
+  - `gui/dm41/` -- DM41_Explorer: `DM41ExplorerApp(MainWindow)` in
+    `app.py`, filling the hooks with the DM41L serial console:
+    `connection.py`, `port_dialog.py`, `connect_menu.py`,
+    `connection_preferences.py` (the Preferences Connection tab).
+  - All fonts come from the roles in `gui/common/fonts.py`
+    (`font_for(role)`); `test_no_hardcoded_fonts.py` fails on any literal
+    family/size/`CTkFont(...)` elsewhere in `gui/`.
 - `config.py` -- preferences file; writes go through
   `memory/atomic_write.py`.
 
 ## Errors and logging (see CONTRIBUTING.md)
 
 - Each module: `logger = logging.getLogger(__name__)`; never configure
-  handlers outside `gui/app.py`.
+  handlers outside `gui/common/main_window.py` (`_setup_logging()`).
 - `memory/` has **no loggers**: it raises `ValueError`/`DM41MemoryError` and
   the GUI code that catches it logs once.
 - Every `messagebox.showerror(...)` gets a `logger.error`/`logger.exception`

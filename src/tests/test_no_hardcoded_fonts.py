@@ -1,6 +1,6 @@
 """Guard for GitHub issue #61: every font in src/gui comes from a font role.
 
-gui/fonts.py is the one place that builds fonts from a family and size;
+gui/common/fonts.py is the one place that builds fonts from a family and size;
 everything else asks it with font_for(role) or font_spec(role). This test
 reads the source of every other module in src/gui and fails on what would
 bypass that:
@@ -10,7 +10,7 @@ bypass that:
     tkfont.Font(family="Courier"), ...)
   * a font= given as a literal tuple or string (font=("Courier", 12))
   * a font family named in a string ("Courier", "Helvetica", ...), or one
-    of Tk's named fonts, which gui/fonts.py resolves
+    of Tk's named fonts, which gui/common/fonts.py resolves
 
 It reads the syntax tree, not the text, so comments and docstrings can
 still mention fonts.
@@ -23,6 +23,11 @@ import pytest
 
 GUI_DIR = Path(__file__).resolve().parent.parent / "gui"
 FONTS_MODULE = "fonts.py"
+# How many modules the guard checked when it began scanning subpackages
+# (#91). Moving modules into gui/common/ and gui/dm41/ must not shrink the
+# count: a scan that silently stops at the top folder would pass while
+# checking nothing.
+MIN_GUI_MODULES = 34
 
 # Families a hard-coded font is likely to name, and Tk's named fonts.
 # Compared without case, as a whole string.
@@ -125,21 +130,28 @@ def font_violations(source: str) -> list:
 
 
 def _gui_modules():
-    return sorted(p for p in GUI_DIR.glob("*.py") if p.name != FONTS_MODULE)
+    """Every module under src/gui, in subpackages too, except fonts.py."""
+    return sorted(p for p in GUI_DIR.rglob("*.py") if p.name != FONTS_MODULE)
 
 
-@pytest.mark.parametrize("path", _gui_modules(), ids=lambda p: p.name)
+def _relative(path) -> str:
+    return path.relative_to(GUI_DIR).as_posix()
+
+
+@pytest.mark.parametrize("path", _gui_modules(), ids=_relative)
 def test_no_font_is_hard_coded(path):
     violations = font_violations(path.read_text(encoding="utf-8"))
     assert not violations, "\n".join(
-        f"src/gui/{path.name}:{line}: {message}" for line, message in violations
+        f"src/gui/{_relative(path)}:{line}: {message}" for line, message in violations
     )
 
 
 def test_every_gui_module_is_checked():
-    names = {p.name for p in _gui_modules()}
+    modules = _gui_modules()
+    names = {p.name for p in modules}
     assert {"app.py", "tab_common.py", "preferences_dialog.py"} <= names
     assert FONTS_MODULE not in names
+    assert len(modules) >= MIN_GUI_MODULES
 
 
 # ---- the checker itself, so the guard can't pass by finding nothing ----

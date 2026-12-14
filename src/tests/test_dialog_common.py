@@ -1,5 +1,5 @@
 """
-Tests for gui/dialog_common.py's build_dialog_button_row() -- GitHub issue
+Tests for gui/common/dialog_common.py's build_dialog_button_row() -- GitHub issue
 #13 (consistent Cancel-left/primary-right/extras-centered button placement,
 plus Return triggering the "default" primary action).
 
@@ -17,8 +17,8 @@ pytest.importorskip("customtkinter")
 
 import customtkinter as ctk
 
-from gui import dialog_common
-from gui.dialog_common import (
+from gui.common import dialog_common
+from gui.common.dialog_common import (
     CONFIRM_DIALOG_WIDTH,
     ConfirmDialog,
     _is_multiline_text_widget,
@@ -28,7 +28,7 @@ from gui.dialog_common import (
     fit_dialog,
     scaled,
 )
-from gui.window_geometry import centered_position
+from gui.common.window_geometry import centered_position
 
 
 def _buttons_by_text(widget) -> dict:

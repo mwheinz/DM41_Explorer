@@ -158,7 +158,7 @@ def test_a_dm41_header_names_no_mode():
 
 
 def test_every_mode_has_a_save_extension():
-    from gui.state_files import DEFAULT_EXTENSION_BY_MODE
+    from gui.common.state_files import DEFAULT_EXTENSION_BY_MODE
 
     assert set(DEFAULT_EXTENSION_BY_MODE) == set(DeviceMode)
     assert DEFAULT_EXTENSION_BY_MODE[DeviceMode.PX41CX] == ".px41"
@@ -166,7 +166,7 @@ def test_every_mode_has_a_save_extension():
 
 def test_every_mode_has_a_preferences_hint():
     pytest.importorskip("customtkinter")
-    from gui.preferences_dialog import MODE_HINTS, MODE_VALUES
+    from gui.common.preferences_dialog import MODE_HINTS, MODE_VALUES
 
     assert set(MODE_HINTS) == set(DeviceMode)
     assert "PX-41CX" in MODE_VALUES

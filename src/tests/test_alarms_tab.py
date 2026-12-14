@@ -1,12 +1,12 @@
 """
-Regression test for gui/alarms_tab.py's edit-save path
+Regression test for gui/common/alarms_tab.py's edit-save path
 (_save_new_or_edited_alarm()) -- user-reported 2026-09-02: entering an
 invalid message while editing an alarm ("added an invalid character")
 left the Alarms tab's list uneditable/unselectable for that alarm and
 every alarm after it in the list.
 
 Root cause: editing is implemented as delete_alarm(old) then
-add_alarm(new) (see gui/alarms_tab.py's own docstring). When the
+add_alarm(new) (see gui/common/alarms_tab.py's own docstring). When the
 add_alarm() half raised (a bad trigraph, an over-length message, ...),
 the except handler showed an error and returned WITHOUT re-rendering.
 The old alarm was already gone from Memory (delete_alarm() closes the
@@ -31,7 +31,7 @@ from tkinter import messagebox
 import customtkinter as ctk
 
 from memory import Memory, Alarm
-from gui.alarms_tab import AlarmsTab
+from gui.common.alarms_tab import AlarmsTab
 
 
 @pytest.fixture

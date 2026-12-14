@@ -14,7 +14,7 @@ pytest.importorskip("customtkinter")
 
 import customtkinter as ctk
 
-from gui.key_assignments_tab import (
+from gui.common.key_assignments_tab import (
     DM41L_LAYOUT,
     DM41X_LAYOUT,
     GRID_COLUMNS,

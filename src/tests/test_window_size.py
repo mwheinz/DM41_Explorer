@@ -29,7 +29,7 @@ def prefs_file(tmp_path, monkeypatch):
 
 @pytest.fixture
 def app(prefs_file):
-    from gui.app import DM41ExplorerApp
+    from gui.dm41.app import DM41ExplorerApp
 
     app = DM41ExplorerApp()
     yield app
@@ -129,8 +129,8 @@ def test_closing_twice_is_harmless(app):
 @pytest.fixture
 def mac_app(prefs_file, monkeypatch):
     """An app built as if on macOS, where Cmd+Q calls ::tk::mac::Quit."""
-    monkeypatch.setattr("gui.app.PLATFORM_SYSTEM", "Darwin")
-    from gui.app import DM41ExplorerApp
+    monkeypatch.setattr("gui.common.main_window.PLATFORM_SYSTEM", "Darwin")
+    from gui.dm41.app import DM41ExplorerApp
 
     app = DM41ExplorerApp()
     yield app
@@ -154,7 +154,8 @@ def test_the_macos_quit_command_still_asks_about_unsaved_changes(mac_app, monkey
     mac_app.memory.mark_modified()
     asked = []
     monkeypatch.setattr(
-        "gui.app.messagebox.askyesno", lambda *a, **k: (asked.append(a), False)[1]
+        "gui.common.main_window.messagebox.askyesno",
+        lambda *a, **k: (asked.append(a), False)[1],
     )
     mac_app.tk.call("::tk::mac::Quit")
     assert asked, "Cmd+Q must show the unsaved-changes prompt"
@@ -205,8 +206,10 @@ def _launch_with(prefs_file, monkeypatch, position, screen):
     data = json.loads(prefs_file.read_text())
     data.update(window_x=position[0], window_y=position[1])
     prefs_file.write_text(json.dumps(data))
-    monkeypatch.setattr("gui.window_state.screen_rectangles", lambda window: [screen])
-    from gui.app import DM41ExplorerApp
+    monkeypatch.setattr(
+        "gui.common.window_state.screen_rectangles", lambda window: [screen]
+    )
+    from gui.dm41.app import DM41ExplorerApp
 
     return DM41ExplorerApp()
 

@@ -1,5 +1,5 @@
-"""Tests for the console timeout choice on the Preferences dialog's
-Connection tab: the default (10 minutes) must be one of the choices, and a
+"""Tests for the console timeout choice on DM41_Explorer's Connection tab
+in Preferences (gui/dm41/connection_preferences.py): the default (10 minutes) must be one of the choices, and a
 value from a hand-edited preferences file stays on offer.
 
 Requires a real Tk display (Xvfb in CI/sandboxes), like test_app.py.
@@ -15,7 +15,8 @@ pytest.importorskip("customtkinter")
 import customtkinter as ctk
 
 from config import ProjectConfig
-from gui.preferences_dialog import CONSOLE_TIMEOUTS, PreferencesDialog
+from gui.dm41.connection_preferences import CONSOLE_TIMEOUTS, ConnectionPreferencesPage
+from gui.common.preferences_dialog import PreferencesDialog
 
 
 def _option_menu_values(dialog, variable):
@@ -59,26 +60,28 @@ def config(prefs_file):
 
 
 def _dialog(root, config):
+    """The dialog with DM41_Explorer's Connection page, and that page."""
     serial = mock.Mock()
     serial.get_available_ports.return_value = []
-    dialog = PreferencesDialog(root, config, serial)
+    page = ConnectionPreferencesPage(config, serial)
+    dialog = PreferencesDialog(root, config, pages=[page])
     dialog.withdraw()
-    return dialog
+    return dialog, page
 
 
 def test_the_default_timeout_is_one_of_the_choices(root, config):
     default = str(ProjectConfig.DEFAULT_PREFS["console_timeout_minutes"])
     assert default in CONSOLE_TIMEOUTS
-    dialog = _dialog(root, config)
-    assert dialog._timeout_var.get() == default
-    assert _option_menu_values(dialog, dialog._timeout_var) == CONSOLE_TIMEOUTS
+    dialog, page = _dialog(root, config)
+    assert page._timeout_var.get() == default
+    assert _option_menu_values(dialog, page._timeout_var) == CONSOLE_TIMEOUTS
     dialog.destroy()
 
 
 def test_a_hand_edited_timeout_stays_on_offer_and_is_saved(root, config):
     config.console_timeout_minutes = 7
-    dialog = _dialog(root, config)
-    assert dialog._timeout_var.get() == "7"
-    assert "7" in _option_menu_values(dialog, dialog._timeout_var)
+    dialog, page = _dialog(root, config)
+    assert page._timeout_var.get() == "7"
+    assert "7" in _option_menu_values(dialog, page._timeout_var)
     dialog._on_save()
     assert config.console_timeout_minutes == 7

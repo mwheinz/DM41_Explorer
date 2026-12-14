@@ -1,6 +1,6 @@
-"""Tests for gui/key_assignments_tab.py's KeyAssignmentsTab, focused on
+"""Tests for gui/common/key_assignments_tab.py's KeyAssignmentsTab, focused on
 the newer Program-assignment support (docs/key_assignments.md sec 4.6)
-added alongside the "Program" tab in gui/key_assignment_edit_dialog.py:
+added alongside the "Program" tab in gui/common/key_assignment_edit_dialog.py:
 grid display of a global-label assignment (marked with the "▸" prefix,
 previously shown as unassigned), the end-to-end assign/reassign/delete
 flow through _edit_key() for both assignment kinds, and the mutual-
@@ -27,7 +27,11 @@ import customtkinter as ctk
 
 from memory import DM41X, Memory
 from memory.mnemonics import key_bytes_for, resolve
-from gui.key_assignments_tab import FLAG_CLEAR_FG, FLAG_CLEAR_TEXT, KeyAssignmentsTab
+from gui.common.key_assignments_tab import (
+    FLAG_CLEAR_FG,
+    FLAG_CLEAR_TEXT,
+    KeyAssignmentsTab,
+)
 
 DATA_DIR = Path(__file__).parent / "data"
 
@@ -94,7 +98,11 @@ def test_a_program_assignment_shows_on_its_key(tab):
 def test_only_the_rendered_profiles_keyboard_is_drawn(tab):
     """Issue #39 put each layout on its own sub-tab; phase 6 draws just
     one, chosen by the state's profile (Mike, 2026-10-09)."""
-    from gui.key_assignments_tab import DM41L_LAYOUT, DM41X_LAYOUT, layout_placements
+    from gui.common.key_assignments_tab import (
+        DM41L_LAYOUT,
+        DM41X_LAYOUT,
+        layout_placements,
+    )
     from memory import DM41L
 
     def key_cells(layout):
@@ -238,7 +246,7 @@ def root_children_dialog(tab):
     passes the tab itself as `master`, so the still-open dialog (nothing's
     clicked Save/Cancel yet) shows up in the tab's own winfo_children(),
     same as any other Tk Toplevel does relative to its master."""
-    from gui.key_assignment_edit_dialog import KeyAssignmentEditDialog
+    from gui.common.key_assignment_edit_dialog import KeyAssignmentEditDialog
 
     dialogs = [
         w for w in tab.winfo_children() if isinstance(w, KeyAssignmentEditDialog)
@@ -302,10 +310,10 @@ def test_save_pdf_writes_the_keyboard_diagram(tab, tmp_path):
     out = tmp_path / "keys.pdf"
     with (
         mock.patch(
-            "gui.key_assignments_tab.filedialog.asksaveasfilename",
+            "gui.common.key_assignments_tab.filedialog.asksaveasfilename",
             return_value=str(out),
         ) as ask,
-        mock.patch("gui.key_assignments_tab.messagebox.showinfo"),
+        mock.patch("gui.common.key_assignments_tab.messagebox.showinfo"),
     ):
         tab._save_pdf()
 
@@ -318,7 +326,7 @@ def test_save_pdf_cancelled_writes_nothing(tab, tmp_path):
 
     tab.render(Memory.from_file(DATA_DIR / "manyfiles.dm41"))
     with mock.patch(
-        "gui.key_assignments_tab.filedialog.asksaveasfilename", return_value=""
+        "gui.common.key_assignments_tab.filedialog.asksaveasfilename", return_value=""
     ):
         tab._save_pdf()
     assert list(tmp_path.iterdir()) == []
@@ -329,7 +337,7 @@ def test_save_pdf_without_a_file_names_it_after_the_model(tab):
 
     tab.render(Memory(profile=DM41X))
     with mock.patch(
-        "gui.key_assignments_tab.filedialog.asksaveasfilename", return_value=""
+        "gui.common.key_assignments_tab.filedialog.asksaveasfilename", return_value=""
     ) as ask:
         tab._save_pdf()
     assert ask.call_args.kwargs["initialfile"] == "DM41X-keys.pdf"

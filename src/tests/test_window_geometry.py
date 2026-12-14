@@ -1,11 +1,11 @@
-"""Tests for gui/window_geometry.py: the rules for the main window's and
+"""Tests for gui/common/window_geometry.py: the rules for the main window's and
 the dialogs' sizes -- scaled with the application font, never below what the
 content needs, never larger than the screen (GitHub issue #42). Pure
 arithmetic, so no display is needed."""
 
 import pytest
 
-from gui.window_geometry import (
+from gui.common.window_geometry import (
     BASE_DEFAULT_SIZE,
     centered_position,
     BASE_FONT_SIZE,

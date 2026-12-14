@@ -1152,7 +1152,7 @@ class ProgramMemory(MemoryRegion):
         global-label one, but this method only checks global labels --
         callers wanting "whatever's actually assigned to this key" should
         check KeyAssignments.get_assignment() first and fall back to this
-        (see gui/key_assignments_tab.py)."""
+        (see gui/common/key_assignments_tab.py)."""
         key_byte = self._memory.key_assignments.key_byte_for(key_number, shifted)
         for program in self.list_global_chain():
             if program.is_named and program.key_assignment == key_byte:

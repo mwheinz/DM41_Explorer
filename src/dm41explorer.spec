@@ -29,8 +29,9 @@ a = Analysis(
     # so the app cannot start without them.
     datas=[("memory/xroms/*.json", "memory/xroms")],
     # dm41version.py is generated fresh by build.sh right before this spec
-    # runs (see above) -- it's not imported anywhere except gui/app.py's
-    # own `try: from dm41version import _version / except ImportError`, so
+    # runs (see above) -- it's not imported anywhere except
+    # gui/common/main_window.py's own `try: from dm41version import
+    # APP_VERSION / except ImportError`, so
     # PyInstaller's static analysis won't find it on its own.
     hiddenimports=["dm41version"],
     hookspath=[],

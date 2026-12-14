@@ -1,4 +1,4 @@
-"""Tests for gui/mnemonics_reference_dialog.py and its Help menu entry.
+"""Tests for gui/common/mnemonics_reference_dialog.py and its Help menu entry.
 
 Requires a real Tk display (Xvfb in CI/sandboxes) -- same requirement as
 test_app.py.
@@ -11,7 +11,7 @@ pytest.importorskip("customtkinter")
 
 import customtkinter as ctk
 
-from gui.mnemonics_reference_dialog import MnemonicsReferenceDialog
+from gui.common.mnemonics_reference_dialog import MnemonicsReferenceDialog
 from memory.mnemonic_doc import mnemonic_reference_rows
 
 
