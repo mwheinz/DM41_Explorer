@@ -6,7 +6,7 @@ launch, and macOS's "Open Document" for a double-clicked state file.
 A DM41L `.dm41` state and a DM41X `.d41` state file are the same text
 format, so a file cannot say which model wrote it: a state is always
 opened with the app's current mode, and one too large for that mode is
-offered the DM41X mode instead (gui/device_mode.py). A PX-41CX `.px41`
+offered the DM41X mode instead (gui/common/device_mode.py). A PX-41CX `.px41`
 dump is a variant of the same format (#82).
 """
 
@@ -145,7 +145,7 @@ class StateFiles:
         directly, bypassing the File > Open... dialog: File > Open Recent,
         a startup file argument (double-clicking a .dm41 file on
         Windows/Linux, or launching fresh via double-click on macOS -- see
-        gui/app.py's `_handle_startup_file_arg`/main()) and the macOS "Open
+        gui/common/main_window.py's `_handle_startup_file_arg`/run()) and the macOS "Open
         Document" AppleEvent for double-clicking a .dm41 file while the
         app is already running (see `open_documents` below)."""
         if not Path(path).exists():

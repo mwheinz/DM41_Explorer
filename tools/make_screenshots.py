@@ -193,7 +193,7 @@ def use_mode(app, app_module, mode):
     # The question is asked in the app's own wide dialog since GitHub
     # issue #55 (ask_yes_no); the discard prompt before it is still a
     # native message box.
-    from gui import device_mode
+    from gui.common import device_mode
 
     original = app_module.messagebox.askyesno, device_mode.ask_yes_no
     app_module.messagebox.askyesno = lambda *args, **kwargs: True
@@ -213,7 +213,8 @@ def main():
 
     from config import ProjectConfig
     from engine.serial_manager import SerialManager
-    from gui import app as app_module
+    from gui.common import main_window as app_module
+    from gui.dm41.app import DM41ExplorerApp
 
     # A short, neutral place for the sample states, because the window
     # shows the path of the file that is open.
@@ -230,7 +231,7 @@ def main():
     )
     SerialManager.get_available_ports = lambda self: SAMPLE_PORTS
 
-    app = app_module.DM41ExplorerApp()
+    app = DM41ExplorerApp()
     app.geometry("1080x768+40+40")
     app.lift()
     settle(app, 1.0)
@@ -353,7 +354,7 @@ def main():
                 dialog.destroy()
                 app.lift()
             elif name == "connection":
-                from gui.port_dialog import PortSelectionDialog
+                from gui.dm41.port_dialog import PortSelectionDialog
 
                 dialog = PortSelectionDialog(
                     app, app.connection.serial, default_port=SAMPLE_PORTS[0]

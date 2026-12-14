@@ -18,7 +18,7 @@ issue #76). Only the grid for the model the app is working as is drawn
 
 The layout follows the rendered state's own `profile`, which is the
 mode's profile by construction -- the application builds every Memory
-with it (gui/app.py's `profile` property). So this tab needs no mode of
+with it (gui/common/main_window.py's `profile` property). So this tab needs no mode of
 its own to consult, and cannot disagree with the rest of the app about
 which model is in force. A mode change replaces the Memory, and render()
 notices the profile has changed and rebuilds the grid.

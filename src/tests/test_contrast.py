@@ -309,7 +309,7 @@ def test_every_remove_button_uses_the_shared_danger_style():
 
 def test_the_app_applies_the_pass_before_building_widgets(tmp_path, monkeypatch):
     from config import ProjectConfig
-    from gui.app import DM41ExplorerApp
+    from gui.dm41.app import DM41ExplorerApp
 
     prefs = tmp_path / ".prefs.json"
     prefs.write_text(json.dumps({"log_directory": str(tmp_path / "logs")}))

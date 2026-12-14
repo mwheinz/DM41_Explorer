@@ -3,16 +3,16 @@ DM41_Explorer's Connect menu: the DM41L serial console's actions, their
 keyboard shortcuts and their section of Help > Keyboard Shortcuts (GitHub
 issues #9, #43 and #91).
 
-The shared menu bar (gui/menus.py) asks the main window for its own menus;
+The shared menu bar (gui/common/menus.py) asks the main window for its own menus;
 DM41ExplorerApp answers with this one. Every entry needs a serial console,
 so the whole menu is greyed out in a mode without one.
 """
 
-from gui.menus import AppMenu
+from gui.common.menus import AppMenu
 
 
 class ConnectMenu:
-    """The Connect menu for `connection` (a gui/connection.py Connection),
+    """The Connect menu for `connection` (a gui/dm41/connection.py Connection),
     added to `menubar`. `accelerator` is "Command" or "Control"."""
 
     def __init__(self, menubar, connection, accelerator: str):

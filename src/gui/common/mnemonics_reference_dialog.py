@@ -6,7 +6,7 @@ tables. Built at run time from memory/mnemonic_doc.py, the same source
 as docs/mnemonics.md, so it always matches what the code accepts.
 
 Not modal: it's a reference to keep open while editing a listing or
-assigning keys. gui/app.py keeps at most one open and raises it if the
+assigning keys. gui/common/main_window.py keeps at most one open and raises it if the
 menu item is chosen again.
 
 Uses ttk.Treeview rather than CTkScrollableFrame, which doesn't receive

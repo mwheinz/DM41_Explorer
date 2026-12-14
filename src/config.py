@@ -283,7 +283,7 @@ class ProjectConfig:
     def remove_recent_file(self, path) -> None:
         """Drops `path` from the recent-files list, if present --
         used when a listed file turns out to be missing at open
-        time (see gui/app.py's open_state_file())."""
+        time (see gui/common/state_files.py)."""
         path_str = str(path)
         self._prefs["recent_files"] = [
             p for p in self._prefs["recent_files"] if p != path_str

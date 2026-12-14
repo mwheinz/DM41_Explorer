@@ -3,12 +3,12 @@ Modal, read-only dialog listing the application's keyboard shortcuts --
 Help > Keyboard Shortcuts.
 
 The shortcuts below are plain copies of the accelerator strings
-`gui/menus.py`'s `MenuBar` already defines; there's no single shared
+`gui/common/menus.py`'s `MenuBar` already defines; there's no single shared
 source of truth for them (menus, key bindings, and this dialog are three
 separate places), so if a shortcut is ever added, changed, or removed in
 `menus.py`, update _SECTIONS below to match. An app's own menus bring their
 own sections, which the main window passes in as `extra_sections` (#91;
-DM41_Explorer's Connect section is in gui/connect_menu.py).
+DM41_Explorer's Connect section is in gui/dm41/connect_menu.py).
 """
 
 import platform

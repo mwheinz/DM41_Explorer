@@ -15,7 +15,7 @@ pytest.importorskip("customtkinter")
 import customtkinter as ctk
 
 from config import ProjectConfig
-from gui.preferences_dialog import COLOR_THEMES, PreferencesDialog
+from gui.common.preferences_dialog import COLOR_THEMES, PreferencesDialog
 
 
 def _option_menu_values(dialog, variable):
@@ -156,7 +156,7 @@ def make_app(prefs_file):
         data = json.loads(prefs_file.read_text())
         data.update(prefs)
         prefs_file.write_text(json.dumps(data))
-        from gui.app import DM41ExplorerApp
+        from gui.dm41.app import DM41ExplorerApp
 
         app = DM41ExplorerApp()
         apps.append(app)

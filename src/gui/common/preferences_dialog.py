@@ -7,13 +7,13 @@ Preferences dialog (GitHub issue #43). Every app has these tabs:
 
 and then its own pages, passed in as `pages` (#91). DM41_Explorer adds
 Connection (default serial port, baud rate, console timeout; see
-gui/connection_preferences.py).
+gui/dm41/connection_preferences.py).
 
 The mode is the odd one out: every other setting here is written straight
 to the config when Save is clicked, but changing mode erases the open
 memory state, so it needs a confirmation this dialog is the wrong place
 for. It is reported to the caller through `on_saved(requested_mode=...)`
-instead, and the application decides (see gui/device_mode.py's set_mode()). The
+instead, and the application decides (see gui/common/device_mode.py's set_mode()). The
 value shown is therefore always the *saved* mode, never a session-only
 override from an auto-switch on load -- the status bar is where that is
 shown.
@@ -87,7 +87,7 @@ class PreferencesDialog(ctk.CTkToplevel):
 
     `pages` are the app's own tabs, shown after the shared ones: each has
     a `title`, a build(tab) that fills its tab, and a save() that writes
-    its settings to the config (see gui/connection_preferences.py).
+    its settings to the config (see gui/dm41/connection_preferences.py).
     """
 
     def __init__(self, master, config, on_saved=None, mode=None, pages=()):

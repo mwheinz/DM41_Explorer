@@ -270,7 +270,7 @@ def improve_theme_contrast(theme: dict, minimum=MIN_TEXT_CONTRAST) -> None:
     place so the text on its buttons, menus, tabs and text fields reaches
     `minimum` in both appearance modes. Call it after the theme is loaded
     and before any widget is built, the same constraint as the font
-    override in gui/app.py. Safe to call repeatedly."""
+    override in gui/common/main_window.py. Safe to call repeatedly."""
     for widget, text_key, primaries, secondaries, quiet_key, quiet_min in _THEME_GROUPS:
         entry = theme.get(widget)
         if not entry or text_key not in entry:

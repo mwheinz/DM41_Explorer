@@ -634,7 +634,7 @@ def test_data_registers_import_rejects_invalid_line_with_line_number(
 
     # Regression: every messagebox.showerror() in this codebase is
     # supposed to be paired with a logger.error()/logger.exception() call
-    # (see gui/app.py's logging-level policy comment) -- this path was
+    # (see gui/common/main_window.py's logging-level policy comment) -- this path was
     # missing one until now.
     assert len(caplog.records) == 1
     assert caplog.records[0].levelname == "ERROR"

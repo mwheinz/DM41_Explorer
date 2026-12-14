@@ -6,7 +6,7 @@ Every basic function lives in the menus rather than in toolbar buttons.
 and keeps File > Open Recent in step with the recent-files preference. An
 app adds its own menus between File and View through the main window's
 add_device_menus() hook (#91); DM41_Explorer's Connect menu is in
-gui/connect_menu.py. The actions themselves belong to the main window and
+gui/dm41/connect_menu.py. The actions themselves belong to the main window and
 its helpers; this module only wires them up.
 """
 

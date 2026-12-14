@@ -6,7 +6,7 @@ A state can have up to ~319 data registers (if R00 sits right after Key
 Assignments at 0xc1); building 4-5 CTk widgets per row for that many rows
 took several seconds just to construct, and CTk widgets don't scale to
 that count the way a native table does -- see the app's startup-speed
-notes (gui/app.py) for the full story. ttk.Treeview also already receives
+notes (gui/common/main_window.py) for the full story. ttk.Treeview also already receives
 macOS trackpad scroll events correctly on its own, so it doesn't need the
 CTkScrollableFrame workaround in gui/common/scroll_support.py.
 """
@@ -111,7 +111,7 @@ class DataRegistersTab(ctk.CTkFrame):
     def refresh_theme(self):
         """Re-applies theme-dependent ttk styling/colors after
         ctk.set_appearance_mode() changes elsewhere (e.g. Preferences --
-        see gui/app.py's _on_preferences_saved()).
+        see gui/common/main_window.py's _on_preferences_saved()).
 
         __init__ used to call gui/common/tab_common.py's `style_treeview()` once,
         at construction time, and nothing ever re-invoked it on a live

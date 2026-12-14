@@ -6,14 +6,14 @@ shutdown.
 `MainWindow` is the same in every app. An app subclasses it, names itself
 (APP_NAME, LOG_BASENAME, ABOUT_TEXT) and fills in the hooks for whatever
 its calculator adds -- DM41_Explorer's DM41L serial console, for one (see
-gui/app.py). The hooks default to "nothing to add".
+gui/dm41/app.py). The hooks default to "nothing to add".
 
 The rest of the window's work is done by helpers it owns, each in its own
 module (GitHub issue #77):
 
-- `menus` (gui/menus.py): the menu bar, keyboard shortcuts and Open Recent;
-- `mode_switcher` (gui/device_mode.py): changing the mode;
-- `state_files` (gui/state_files.py): opening and saving state files;
+- `menus` (gui/common/menus.py): the menu bar, keyboard shortcuts and Open Recent;
+- `mode_switcher` (gui/common/device_mode.py): changing the mode;
+- `state_files` (gui/common/state_files.py): opening and saving state files;
 - `xrom_libraries` (gui/common/tools_actions.py, with Pack Memory): the XROM
   libraries in use;
 - `window_size` (gui/common/window_state.py): the remembered size and position.
@@ -35,13 +35,13 @@ from config import ProjectConfig
 from gui.common import fonts
 from gui.common.fonts import font_for
 from gui.common.contrast import SECONDARY_TEXT, WARNING_TEXT, improve_theme_contrast
-from gui.device_mode import ModeSwitcher
-from gui.menus import MenuBar
-from gui.state_files import StateFiles
+from gui.common.device_mode import ModeSwitcher
+from gui.common.menus import MenuBar
+from gui.common.state_files import StateFiles
 from gui.common.tools_actions import XromLibraries
 from gui.common.window_state import WindowSizeKeeper
-from gui.preferences_dialog import PreferencesDialog
-from gui.help_dialog import KeyboardShortcutsDialog
+from gui.common.preferences_dialog import PreferencesDialog
+from gui.common.help_dialog import KeyboardShortcutsDialog
 from gui.common.mnemonics_reference_dialog import MnemonicsReferenceDialog
 from gui.common.overview_tab import OverviewTab
 from gui.common.flags_tab import FlagsTab
@@ -296,7 +296,7 @@ class MainWindow(ctk.CTk):
 
     # -- Hooks for the app built on this window ----------------------------
     #
-    # Each defaults to "this app adds nothing". gui/app.py's DM41ExplorerApp
+    # Each defaults to "this app adds nothing". gui/dm41/app.py's DM41ExplorerApp
     # overrides them for the DM41L serial console.
 
     def _create_device_parts(self):

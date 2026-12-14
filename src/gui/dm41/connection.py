@@ -7,7 +7,7 @@ and the pump that runs CommandEngine on the Tk main loop.
 `Connection` owns the SerialManager and CommandEngine. It talks to the main
 window only through a few of its methods -- the status bar, the open
 memory buffer and the mode -- so it can be read without the rest of
-gui/app.py. Every callback here runs on the Tk main thread, via the
+the window (gui/common/main_window.py). Every callback here runs on the Tk main thread, via the
 engine pump, so the serial port can be closed directly from any of them.
 """
 
@@ -27,7 +27,7 @@ from engine.commands import (
     SetTimeCommand,
 )
 from gui.common.dialog_common import ask_yes_no
-from gui.port_dialog import PortSelectionDialog
+from gui.dm41.port_dialog import PortSelectionDialog
 
 logger = logging.getLogger(__name__)
 

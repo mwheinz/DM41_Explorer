@@ -1,4 +1,4 @@
-"""Tests for gui/app.py: saving and loading, the DM41L/DM41X mode, the
+"""Tests for DM41_Explorer's main window (gui/dm41/app.py on gui/common/main_window.py): saving and loading, the DM41L/DM41X mode, the
 serial actions and their checks, and how each tab shows a state.
 
 Every test shares one DM41ExplorerApp, reset to a fresh, offline state
@@ -23,8 +23,8 @@ from config import ProjectConfig
 from engine.command_engine import CommandEngine
 from memory import DM41L, DM41X, PX41CX, DeviceMode, Memory
 import gui.common.main_window as main_window_module
-import gui.connection as connection_module
-from gui.app import DM41ExplorerApp
+import gui.dm41.connection as connection_module
+from gui.dm41.app import DM41ExplorerApp
 from memory.mnemonics import resolve, set_active_libraries, xrom_op
 from gui.common.overview_tab import xm_total_registers
 
@@ -38,7 +38,7 @@ def no_unexpected_questions(monkeypatch):
     """ask_yes_no() opens a real dialog and waits for a click, which would
     hang the run. A test that expects the question patches it itself,
     inside this one, in the module that asks it."""
-    for module in ("gui.device_mode", "gui.connection"):
+    for module in ("gui.common.device_mode", "gui.dm41.connection"):
         monkeypatch.setattr(
             f"{module}.ask_yes_no",
             mock.Mock(side_effect=AssertionError("unexpected ask_yes_no() question")),
@@ -171,7 +171,8 @@ def test_save_as_writes_the_file_and_makes_it_the_source(app, tmp_path):
     app.memory.mark_modified()
     with (
         mock.patch(
-            "gui.state_files.filedialog.asksaveasfilename", return_value=str(new_path)
+            "gui.common.state_files.filedialog.asksaveasfilename",
+            return_value=str(new_path),
         ),
         mock.patch("gui.common.main_window.messagebox.showinfo"),
     ):
@@ -272,7 +273,7 @@ def _send(app, name, *, answer=True):
     app.memory_source = DATA_DIR / name
     with (
         mock.patch("gui.common.main_window.messagebox.showerror") as error,
-        mock.patch("gui.connection.ask_yes_no", return_value=answer) as confirm,
+        mock.patch("gui.dm41.connection.ask_yes_no", return_value=answer) as confirm,
     ):
         app.connection.send_state_to_calculator()
     return error, confirm
@@ -357,7 +358,7 @@ def test_send_when_not_connected_does_not_check_anything(dm41l_app):
     )
     with (
         mock.patch("gui.common.main_window.messagebox.showwarning") as warn,
-        mock.patch("gui.connection.check_profile_fit") as check,
+        mock.patch("gui.dm41.connection.check_profile_fit") as check,
     ):
         dm41l_app.connection.send_state_to_calculator()
 
@@ -445,7 +446,7 @@ def test_hex_view_runs_to_the_end_of_the_profiles_map(app, profile, last):
 
 def test_open_dialog_offers_both_extensions(app):
     with mock.patch(
-        "gui.state_files.filedialog.askopenfilename", return_value=""
+        "gui.common.state_files.filedialog.askopenfilename", return_value=""
     ) as ask:
         app.state_files.open_dialog()
 
@@ -460,7 +461,7 @@ def test_save_as_keeps_the_files_own_extension(app, name, extension):
     app.state_files.load(str(DATA_DIR / name))
 
     with mock.patch(
-        "gui.state_files.filedialog.asksaveasfilename", return_value=""
+        "gui.common.state_files.filedialog.asksaveasfilename", return_value=""
     ) as ask:
         app.state_files.save_as()
 
@@ -476,7 +477,7 @@ def test_save_as_of_a_new_buffer_follows_the_mode(app_in_mode, mode, extension):
     mode's calculator writes (plan, phase 6)."""
     app = app_in_mode(mode)
     with mock.patch(
-        "gui.state_files.filedialog.asksaveasfilename", return_value=""
+        "gui.common.state_files.filedialog.asksaveasfilename", return_value=""
     ) as ask:
         app.state_files.save_as()
     assert ask.call_args.kwargs["defaultextension"] == extension
@@ -488,7 +489,8 @@ def test_save_as_of_a_new_buffer_follows_the_mode(app_in_mode, mode, extension):
 def _save_as(app, path):
     with (
         mock.patch(
-            "gui.state_files.filedialog.asksaveasfilename", return_value=str(path)
+            "gui.common.state_files.filedialog.asksaveasfilename",
+            return_value=str(path),
         ),
         mock.patch("gui.common.main_window.messagebox.showinfo"),
     ):
@@ -561,7 +563,7 @@ def test_a_failed_save_leaves_the_layout_as_it_was(app_in_mode, tmp_path):
     ):
         target = tmp_path / "copy.px41"
         with mock.patch(
-            "gui.state_files.filedialog.asksaveasfilename",
+            "gui.common.state_files.filedialog.asksaveasfilename",
             return_value=str(target),
         ):
             app.state_files.save_as()
@@ -577,7 +579,8 @@ def test_a_d41_file_saves_back_identically(app, tmp_path):
 
     with (
         mock.patch(
-            "gui.state_files.filedialog.asksaveasfilename", return_value=str(target)
+            "gui.common.state_files.filedialog.asksaveasfilename",
+            return_value=str(target),
         ),
         mock.patch("gui.common.main_window.messagebox.showinfo"),
     ):
@@ -761,7 +764,7 @@ def test_send_menu_item_returns_before_the_confirmation_blocks(connected_app):
     and ask from the normal event loop -- as every menu item now does."""
     connected_app.memory = Memory.from_file(DATA_DIR / "6x-xm.dm41", profile=DM41L)
     menu = connected_app.connect_menu.menu
-    with mock.patch("gui.connection.ask_yes_no", return_value=False) as confirm:
+    with mock.patch("gui.dm41.connection.ask_yes_no", return_value=False) as confirm:
         menu.invoke(_menu_index(menu, "Send State to DM41L"))
         confirm.assert_not_called()
         deadline = time.time() + 2
@@ -787,7 +790,7 @@ def _answer(value):
     #55). Yields the ask_yes_no mock, whose call is the mode question."""
     with (
         mock.patch("gui.common.main_window.messagebox.askyesno", return_value=value),
-        mock.patch("gui.device_mode.ask_yes_no", return_value=value) as ask,
+        mock.patch("gui.common.device_mode.ask_yes_no", return_value=value) as ask,
     ):
         yield ask
 
@@ -1371,9 +1374,9 @@ def test_a_command_refused_as_busy_is_reported_and_the_status_restored(
 def test_busy_send_is_reported_and_nothing_is_transferred(busy_app):
     busy_app.memory = Memory.from_file(DATA_DIR / "6x-xm.dm41", profile=DM41L)
     with (
-        mock.patch("gui.connection.ask_yes_no", return_value=True),
+        mock.patch("gui.dm41.connection.ask_yes_no", return_value=True),
         mock.patch(
-            "gui.connection.LoadMemoryStringCommand.trigger_transfer"
+            "gui.dm41.connection.LoadMemoryStringCommand.trigger_transfer"
         ) as transfer,
     ):
         busy_app.connection.send_state_to_calculator()

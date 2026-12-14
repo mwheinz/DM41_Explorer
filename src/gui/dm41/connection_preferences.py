@@ -2,7 +2,7 @@
 DM41_Explorer's Connection tab in Preferences: the default serial port, the
 baud rate and the DM41L's console timeout (GitHub issues #43 and #91).
 
-The shared Preferences dialog (gui/preferences_dialog.py) builds the tabs
+The shared Preferences dialog (gui/common/preferences_dialog.py) builds the tabs
 every app has, then any pages the main window adds through its
 preference_pages() hook. A page has a `title`, builds its widgets in
 build(tab), and writes its settings to the config in save(), just before

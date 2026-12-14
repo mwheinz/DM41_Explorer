@@ -1,5 +1,5 @@
 """Tests for the console timeout choice on DM41_Explorer's Connection tab
-in Preferences (gui/connection_preferences.py): the default (10 minutes) must be one of the choices, and a
+in Preferences (gui/dm41/connection_preferences.py): the default (10 minutes) must be one of the choices, and a
 value from a hand-edited preferences file stays on offer.
 
 Requires a real Tk display (Xvfb in CI/sandboxes), like test_app.py.
@@ -15,8 +15,8 @@ pytest.importorskip("customtkinter")
 import customtkinter as ctk
 
 from config import ProjectConfig
-from gui.connection_preferences import CONSOLE_TIMEOUTS, ConnectionPreferencesPage
-from gui.preferences_dialog import PreferencesDialog
+from gui.dm41.connection_preferences import CONSOLE_TIMEOUTS, ConnectionPreferencesPage
+from gui.common.preferences_dialog import PreferencesDialog
 
 
 def _option_menu_values(dialog, variable):

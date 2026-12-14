@@ -29,7 +29,7 @@ def prefs_file(tmp_path, monkeypatch):
 
 @pytest.fixture
 def app(prefs_file):
-    from gui.app import DM41ExplorerApp
+    from gui.dm41.app import DM41ExplorerApp
 
     app = DM41ExplorerApp()
     yield app
@@ -130,7 +130,7 @@ def test_closing_twice_is_harmless(app):
 def mac_app(prefs_file, monkeypatch):
     """An app built as if on macOS, where Cmd+Q calls ::tk::mac::Quit."""
     monkeypatch.setattr("gui.common.main_window.PLATFORM_SYSTEM", "Darwin")
-    from gui.app import DM41ExplorerApp
+    from gui.dm41.app import DM41ExplorerApp
 
     app = DM41ExplorerApp()
     yield app
@@ -209,7 +209,7 @@ def _launch_with(prefs_file, monkeypatch, position, screen):
     monkeypatch.setattr(
         "gui.common.window_state.screen_rectangles", lambda window: [screen]
     )
-    from gui.app import DM41ExplorerApp
+    from gui.dm41.app import DM41ExplorerApp
 
     return DM41ExplorerApp()
 

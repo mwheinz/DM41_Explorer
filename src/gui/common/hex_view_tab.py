@@ -154,7 +154,7 @@ class HexViewTab(ctk.CTkFrame):
     def refresh_theme(self):
         """Re-applies every theme-dependent color after
         ctk.set_appearance_mode() changes elsewhere (e.g. Preferences --
-        see gui/app.py's _on_preferences_saved()).
+        see gui/common/main_window.py's _on_preferences_saved()).
 
         __init__ used to call _style_treeview() and _build_legend() once,
         at construction time, and nothing ever re-invoked them on a live
