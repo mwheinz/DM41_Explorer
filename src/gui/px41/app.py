@@ -4,9 +4,15 @@ PX41_Explorer: a CustomTkinter GUI for PX-41CX calculator memory states
 
 `PX41ExplorerApp` is the shared main window (gui/common/main_window.py) in
 its one mode, PX-41CX, with its own preferences file (config.PX41Config).
-The PX-41CX has no serial console the app can drive yet, so it fills in
-none of the window's hooks: no Connect menu, no battery or clock, no
-Connection tab in Preferences. Its Firmware window comes later in #87.
+It fills in the window's hooks with what the PX-41CX's USB serial port
+offers (#94):
+
+- `transfer` (gui/px41/transfer.py): Get State and Send State;
+- the Calculator menu and its shortcuts (gui/px41/calculator_menu.py);
+- the Connection tab of Preferences (gui/px41/connection_preferences.py).
+
+The PX-41CX reports no battery level or clock over the link, so the status
+bar has nothing of its own. Its Firmware window comes later in #87.
 
 Run it from src/ with `python -m gui.px41.app`.
 """
@@ -14,6 +20,9 @@ Run it from src/ with `python -m gui.px41.app`.
 from config import PX41Config
 from gui.common import main_window
 from gui.common.main_window import MainWindow
+from gui.px41.calculator_menu import CalculatorMenu
+from gui.px41.connection_preferences import ConnectionPreferencesPage
+from gui.px41.transfer import Transfer
 
 APP_NAME = "PX41_Explorer"
 
@@ -25,6 +34,22 @@ class PX41ExplorerApp(MainWindow):
     LOG_BASENAME = "px41_explorer"
     ABOUT_TEXT = "Read, Write and Manipulate\nPX-41CX memory states"
     CONFIG_CLASS = PX41Config
+
+    def _create_device_parts(self):
+        self.transfer = Transfer(self)
+
+    def add_device_menus(self, menubar, accelerator: str):
+        self.calculator_menu = CalculatorMenu(menubar, self.transfer, accelerator)
+
+    def bind_device_shortcuts(self, accelerator: str):
+        CalculatorMenu.bind_shortcuts(self, accelerator)
+
+    def device_shortcut_sections(self) -> list:
+        is_mac = main_window.PLATFORM_SYSTEM == "Darwin"
+        return [CalculatorMenu.shortcut_section("Command" if is_mac else "Control")]
+
+    def preference_pages(self) -> list:
+        return [ConnectionPreferencesPage(self.config_store)]
 
 
 def main():

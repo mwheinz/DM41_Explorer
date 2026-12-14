@@ -292,6 +292,32 @@ def test_px41_explorer_reads_any_other_mode_as_px41cx(px41_prefs_file, saved):
     assert config.mode is DeviceMode.PX41CX
 
 
+def test_px41_explorer_finds_the_calculator_by_default(px41_prefs_file):
+    assert PX41Config().serial_port == ""
+
+
+def test_a_dm41_default_port_saved_by_px41_explorer_reads_as_automatic(
+    px41_prefs_file,
+):
+    """#93 wrote DM41_Explorer's default port into PX41_Explorer's file;
+    nobody chose it, and it sent the first transfers to a port that wasn't
+    the calculator's (#94)."""
+    stale = ProjectConfig.DEFAULT_PREFS["serial_port"]
+    px41_prefs_file.write_text(json.dumps({"serial_port": stale}))
+    config = PX41Config()
+    config.load()
+    assert config.serial_port == ""
+
+
+def test_a_port_chosen_for_px41_explorer_is_kept(px41_prefs_file):
+    config = PX41Config()
+    config.serial_port = "/dev/cu.wchusbserial210"
+    config.save()
+    reloaded = PX41Config()
+    reloaded.load()
+    assert reloaded.serial_port == "/dev/cu.wchusbserial210"
+
+
 def test_the_two_apps_save_to_their_own_files(prefs_file, px41_prefs_file):
     """Saving one app's preferences never touches the other's file, and
     PX41_Explorer's XROM libraries live in a folder of its own."""

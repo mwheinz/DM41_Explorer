@@ -405,4 +405,24 @@ class PX41Config(ProjectConfig):
     PREFS_FILE = Path.home() / ".px41_explorer.json"
     MODES = (DeviceMode.PX41CX,)
     DEFAULT_MODE = DeviceMode.PX41CX
-    DEFAULT_PREFS = {**ProjectConfig.DEFAULT_PREFS, "mode": DeviceMode.PX41CX.value}
+    DEFAULT_PREFS = {
+        **ProjectConfig.DEFAULT_PREFS,
+        "mode": DeviceMode.PX41CX.value,
+        # Empty: find the calculator by its USB ID (#94).
+        "serial_port": "",
+    }
+
+    @property
+    def serial_port(self) -> str:
+        """The PX-41CX's port, or "" to find it by its USB ID (#94).
+
+        A file saved by PX41_Explorer before #94 holds DM41_Explorer's
+        default port, which #93 left in place; it was never chosen, so it
+        reads as "" rather than sending a transfer to a port that isn't
+        the calculator's."""
+        port = self._prefs.get("serial_port") or ""
+        return "" if port == ProjectConfig.DEFAULT_PREFS["serial_port"] else port
+
+    @serial_port.setter
+    def serial_port(self, value):
+        self._prefs["serial_port"] = value or ""

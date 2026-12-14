@@ -11,7 +11,9 @@ On the PX-41CX's serial link, bytes are occasionally lost without warning
 - read_hex() and compare_images() read Intel hex firmware images and compare
   them, to check one firmware read against another.
 
-Used by px41_capture.py, px41_send.py and px41_read_firmware.py.
+Used by px41_capture.py, px41_send.py and px41_read_firmware.py. The dump
+checks are the app's own, from engine/px41_link.py (#94), so the tools and
+PX41_Explorer judge a dump the same way.
 """
 
 import re
@@ -21,20 +23,11 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "src"))
 
-from memory import Memory, PX41CX  # noqa: E402
+from engine.px41_link import differing_registers, dump_problems  # noqa: E402
 
 # One register row: an address, then four 14-digit registers, separated by
 # one space (the calculator) or two (a DM41), maybe with trailing spaces.
 REGISTER_ROW = re.compile(r"[0-9a-fA-F]{1,3}(?: {1,2}[0-9a-fA-F]{14}){4} *")
-SPECIAL_ROWS = {
-    "A": re.compile(
-        r"A: [0-9a-fA-F]{14} {1,2}B: [0-9a-fA-F]{14} {1,2}C: [0-9a-fA-F]{14} *"
-    ),
-    "S": re.compile(r"S: [0-9a-fA-F]{14} *"),
-    "M": re.compile(
-        r"M: [0-9a-fA-F]{14} {1,2}N: [0-9a-fA-F]{14} {1,2}G: [0-9a-fA-F]{2} *"
-    ),
-}
 
 
 class DumpCheck:
@@ -65,61 +58,18 @@ def check_dump(text):
     """Check a dump's text (str or bytes), from its PX41 line on."""
     if isinstance(text, bytes):
         text = text.decode("ascii", errors="replace")
-    lines = re.split(r"\r\n|\n|\r", text)
-    problems = []
-    # Skip anything before the header, as the calculator sends an empty line.
-    start = next((i for i, line in enumerate(lines) if line.strip() == "PX41"), None)
-    if start is None:
-        return DumpCheck(["no PX41 header line"], None, 0)
-    rows = 0
-    last_address = -1
-    specials = []
-    for number, line in enumerate(lines[start + 1 :], start + 2):
-        if line.strip() == "EOF":
-            break
-        if not line.strip():
-            continue
-        if REGISTER_ROW.fullmatch(line):
-            rows += 1
-            address = int(line.split()[0], 16)
-            if address % 4:
-                problems.append(
-                    f"line {number}: address {address:x} is not a multiple of 4"
-                )
-            if address <= last_address:
-                problems.append(f"line {number}: address {address:x} out of order")
-            last_address = address
-            if specials:
-                problems.append(f"line {number}: register row after special registers")
-            continue
-        kind = line[:1]
-        if kind in SPECIAL_ROWS and SPECIAL_ROWS[kind].fullmatch(line):
-            specials.append(kind)
-            continue
-        problems.append(f"line {number}: malformed: {line[:70]!r}")
-    if specials != ["A", "S", "M"]:
-        problems.append(f"special-register lines are {specials}, expected A, S, M")
-    memory = None
-    try:
-        memory = Memory.from_string("\n".join(lines[start:]), profile=PX41CX)
-    except Exception as exc:  # the parser's own objection, whatever it is
-        problems.append(f"the app's parser refuses it: {exc}")
+    problems, memory = dump_problems(text)
+    rows = sum(
+        1 for line in re.split(r"\r\n|\n|\r", text) if REGISTER_ROW.fullmatch(line)
+    )
     return DumpCheck(problems, memory, rows)
 
 
 def compare_dumps(a, b):
     """Registers that differ between two parsed dumps: [(address, a, b)].
-
-    Compares every register either dump holds (a row a dump leaves out is
-    all zeros). The CPU's special registers (A, B, C, M, N, G, S) are not
-    compared: they describe the calculator's state at the moment of the dump,
-    and LOAD does not set them all (7.4)."""
-    addresses = sorted(set(a._core_memory) | set(b._core_memory))
-    return [
-        (addr, a.get_register(addr).get_hex(), b.get_register(addr).get_hex())
-        for addr in addresses
-        if a.get_register(addr) != b.get_register(addr)
-    ]
+    The CPU's special registers are not compared (see
+    engine.px41_link.differing_registers)."""
+    return differing_registers(a, b)
 
 
 def describe_differences(differences, limit=10):

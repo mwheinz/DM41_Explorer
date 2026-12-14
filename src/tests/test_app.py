@@ -466,6 +466,16 @@ def test_save_as_keeps_the_files_own_extension(app, name, extension):
         app.state_files.save_as()
 
     assert ask.call_args.kwargs["defaultextension"] == extension
+    _assert_save_types_start_with(ask, extension)
+
+
+def _assert_save_types_start_with(ask, extension):
+    """The macOS save panel takes its format from the first file type, so
+    that one has to be the extension's own, and each names one extension
+    (#94)."""
+    types = ask.call_args.kwargs["filetypes"]
+    assert types[0][1] == f"*{extension}"
+    assert sorted(pattern for _name, pattern in types) == ["*.d41", "*.dm41", "*.px41"]
 
 
 @pytest.mark.parametrize(
@@ -481,6 +491,7 @@ def test_save_as_of_a_new_buffer_follows_the_mode(app_in_mode, mode, extension):
     ) as ask:
         app.state_files.save_as()
     assert ask.call_args.kwargs["defaultextension"] == extension
+    _assert_save_types_start_with(ask, extension)
 
 
 # -- The extension decides the layout (#82) ----------------------------------

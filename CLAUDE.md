@@ -75,6 +75,9 @@ its issue ("Part of #61.", "Fifth step of #61."). Wrap at ~72 columns.
   functions.
 - `engine/` -- serial console protocol (`SerialManager`, `CommandEngine`,
   command classes). `tools/fake_dm41_device.py` fakes a device on a pty.
+  `px41_link.py` is the PX-41CX's COM DUMP/LOAD over USB serial (#94): no
+  Tk, no logging, raises `PX41LinkError`; tests drive it with a fake port
+  and clock. The `tools/px41_*.py` experiment tools share its code.
 - `gui/` -- CustomTkinter app, one module per tab/dialog, split so a
   second app (PX41_Explorer, #87) can share the window (#91).
   `gui/app.py` is only the entry point; it runs `gui/dm41/app.py`.
@@ -90,8 +93,10 @@ its issue ("Part of #61.", "Fifth step of #61."). Wrap at ~72 columns.
     `connection.py`, `port_dialog.py`, `connect_menu.py`,
     `connection_preferences.py` (the Preferences Connection tab).
   - `gui/px41/` -- PX41_Explorer (#93): `PX41ExplorerApp(MainWindow)`,
-    PX-41CX mode only, no hooks filled yet. Must not import `gui.dm41`
-    or `engine`.
+    PX-41CX mode only, filling the hooks with Get/Send State (#94):
+    `transfer.py`, `transfer_dialog.py` (runs a transfer off the Tk
+    thread), `calculator_menu.py`, `connection_preferences.py`. Must not
+    import `gui.dm41`, or anything in `engine` but `engine.px41_link`.
   - Each app's preferences class (`config.py`) sets its file and the
     modes it offers: `ProjectConfig` is DM41_Explorer's (DM41L, DM41X;
     no PX-41CX mode, but it opens and saves `.px41`), `PX41Config`

@@ -39,12 +39,28 @@ HEADER_BY_EXTENSION = {
     ".d41": "DM41",
     ".px41": "PX41",
 }
+# What Open offers: any state, or one model's.
 STATE_FILETYPES = [
     ("Memory state", ("*.dm41", "*.d41", "*.px41")),
     ("DM41 memory state", ("*.dm41", "*.d41")),
     ("PX-41CX memory dump", "*.px41"),
     ("All files", "*.*"),
 ]
+# What Save As offers: one entry per format, so each names one extension
+# (#94). The macOS save panel takes its format from the first entry, not
+# from defaultextension, so the file's own (or the mode's) comes first; a
+# shared "Memory state" entry first made every save there a .dm41.
+SAVE_FILETYPE_BY_EXTENSION = {
+    ".px41": ("PX-41CX memory dump", "*.px41"),
+    ".d41": ("DM41X memory state", "*.d41"),
+    ".dm41": ("DM41L memory state", "*.dm41"),
+}
+
+
+def save_filetypes(extension: str) -> list:
+    """Save As's file types, the one for `extension` first."""
+    first = SAVE_FILETYPE_BY_EXTENSION[extension]
+    return [first] + [t for t in SAVE_FILETYPE_BY_EXTENSION.values() if t != first]
 
 
 class StateFiles:
@@ -85,13 +101,13 @@ class StateFiles:
         # for a DM41L, .d41 for a DM41X, .px41 for a PX-41CX). Either way,
         # the extension the file ends up with decides its layout (_write).
         extension = (
-            source.suffix
-            if source and source.suffix in STATE_EXTENSIONS
+            source.suffix.lower()
+            if source and source.suffix.lower() in STATE_EXTENSIONS
             else DEFAULT_EXTENSION_BY_MODE[app.mode]
         )
         path = filedialog.asksaveasfilename(
             defaultextension=extension,
-            filetypes=STATE_FILETYPES,
+            filetypes=save_filetypes(extension),
         )
         if not path:
             return
