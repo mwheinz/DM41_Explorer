@@ -25,7 +25,9 @@ from engine.px41_link import (
 from memory import DM41X, PX41CX, Memory, Register
 
 DATA_DIR = Path(__file__).parent / "data"
-DUMP = (DATA_DIR / "px41cx_known_state.px41").read_bytes()
+# LF endings whatever the checkout gave: git on Windows may write the
+# capture with CRLF, and the tests that edit it look for "\n" (#94).
+DUMP = (DATA_DIR / "px41cx_known_state.px41").read_bytes().replace(b"\r\n", b"\n")
 
 
 class FakeClock:
