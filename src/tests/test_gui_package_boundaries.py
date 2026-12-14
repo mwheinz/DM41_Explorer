@@ -1,10 +1,12 @@
-"""Guard for GitHub issue #91: gui/common/ is shared by every app, so it must
-not depend on any one of them.
+"""Guard for GitHub issues #91 and #93: gui/common/ is shared by every app,
+so it must not depend on any one of them, and the apps don't depend on each
+other.
 
 The modules in src/gui/common/ may not import gui/dm41/ (DM41_Explorer's
-serial console and its window) or engine/ (the DM41L console protocol). An
-app reaches the shared window only the other way round, by subclassing
-MainWindow and filling in its hooks.
+serial console and its window), gui/px41/ (PX41_Explorer) or engine/ (the
+DM41L console protocol). Those in gui/px41/ may not import gui/dm41/ or
+engine/ either. An app reaches the shared window only the other way round,
+by subclassing MainWindow and filling in its hooks.
 
 It reads the syntax tree, not the running modules, so an import inside a
 function counts as well.
@@ -17,9 +19,11 @@ import pytest
 
 GUI_DIR = Path(__file__).resolve().parent.parent / "gui"
 COMMON_DIR = GUI_DIR / "common"
+PX41_DIR = GUI_DIR / "px41"
 
-# Packages the shared modules must not import.
-FORBIDDEN = ("gui.dm41", "engine")
+# Packages each folder's modules must not import.
+FORBIDDEN = ("gui.dm41", "gui.px41", "engine")
+PX41_FORBIDDEN = ("gui.dm41", "engine")
 
 # The shared modules when this guard was added; fewer would mean the scan
 # stopped finding them, and the guard passing while checking nothing.
@@ -39,12 +43,12 @@ def imported_modules(source: str) -> list:
     return found
 
 
-def forbidden_imports(source: str) -> list:
-    """(line, name) for each import of a package in FORBIDDEN."""
+def forbidden_imports(source: str, forbidden=FORBIDDEN) -> list:
+    """(line, name) for each import of a package in `forbidden`."""
     return [
         (line, name)
         for line, name in imported_modules(source)
-        if any(name == p or name.startswith(p + ".") for p in FORBIDDEN)
+        if any(name == p or name.startswith(p + ".") for p in forbidden)
     ]
 
 
@@ -61,6 +65,23 @@ def test_shared_modules_import_no_app(path):
         f"src/gui/{path.relative_to(GUI_DIR).as_posix()}:{line}: imports {name}"
         for line, name in found
     )
+
+
+@pytest.mark.parametrize(
+    "path",
+    sorted(PX41_DIR.rglob("*.py")),
+    ids=lambda p: p.relative_to(GUI_DIR).as_posix(),
+)
+def test_px41_explorer_imports_nothing_of_dm41_explorer(path):
+    found = forbidden_imports(path.read_text(encoding="utf-8"), PX41_FORBIDDEN)
+    assert not found, "\n".join(
+        f"src/gui/{path.relative_to(GUI_DIR).as_posix()}:{line}: imports {name}"
+        for line, name in found
+    )
+
+
+def test_px41_explorer_modules_are_checked():
+    assert {p.name for p in PX41_DIR.rglob("*.py")} >= {"__init__.py", "app.py"}
 
 
 def test_every_shared_module_is_checked():
@@ -82,6 +103,7 @@ def test_every_shared_module_is_checked():
         "from gui.dm41 import connection",
         "from gui import dm41",
         "import gui.dm41.app as app",
+        "from gui.px41.app import PX41ExplorerApp",
         "def f():\n    from engine import commands",
     ],
 )

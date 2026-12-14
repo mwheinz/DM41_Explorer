@@ -56,10 +56,6 @@ FONT_ROLE_ROWS = {
     "mono": ("Monospace", "0x1A2B  XROM 25,00  ALPHA"),
 }
 
-# The mode selector's choices, in the order they are offered. Taken from
-# DeviceMode so a model added later cannot be left out of the dialog.
-MODE_VALUES = [mode.value for mode in DeviceMode]
-
 # What each mode means, shown under the selector. Kept short: the full
 # consequence (the open state is erased) is in the confirmation the
 # application shows when the mode actually changes.
@@ -138,31 +134,13 @@ class PreferencesDialog(ctk.CTkToplevel):
     # -- General tab (mode, logging) --------------------------------------
 
     def _build_general_tab(self, tab):
-        ctk.CTkLabel(tab, text="Calculator model:").pack(
-            anchor="w", padx=8, pady=(12, 4)
-        )
         self._mode_var = ctk.StringVar(value=self._saved_mode.value)
-        ctk.CTkOptionMenu(
-            tab,
-            values=MODE_VALUES,
-            variable=self._mode_var,
-            command=self._on_mode_chosen,
-        ).pack(anchor="w", padx=8, fill="x")
-        self._mode_hint = ctk.CTkLabel(
-            tab,
-            text=MODE_HINTS[self._saved_mode],
-            justify="left",
-            text_color=SECONDARY_TEXT,
-            font=font_for("small"),
-        )
-        self._mode_hint.pack(anchor="w", padx=8, pady=(4, 0))
-        ctk.CTkLabel(
-            tab,
-            text="Changing the model starts a new, empty memory state.",
-            justify="left",
-            text_color=WARNING_TEXT,
-            font=font_for("small"),
-        ).pack(anchor="w", padx=8, pady=(4, 0))
+        # The selector offers the app's own modes (the config's MODES, #93):
+        # DM41L and DM41X in DM41_Explorer. An app with one mode, like
+        # PX41_Explorer, has nothing to choose, so it gets no selector.
+        modes = self._config.MODES
+        if len(modes) > 1:
+            self._build_mode_selector(tab, [mode.value for mode in modes])
 
         ctk.CTkLabel(tab, text="Log level:").pack(anchor="w", padx=8, pady=(16, 4))
         self._log_level_var = ctk.StringVar(value=self._config.logging_level.upper())
@@ -199,6 +177,32 @@ class PreferencesDialog(ctk.CTkToplevel):
             "like V41's RAW files or hp41uc's /k option.",
             justify="left",
             text_color=SECONDARY_TEXT,
+            font=font_for("small"),
+        ).pack(anchor="w", padx=8, pady=(4, 0))
+
+    def _build_mode_selector(self, tab, values):
+        ctk.CTkLabel(tab, text="Calculator model:").pack(
+            anchor="w", padx=8, pady=(12, 4)
+        )
+        ctk.CTkOptionMenu(
+            tab,
+            values=values,
+            variable=self._mode_var,
+            command=self._on_mode_chosen,
+        ).pack(anchor="w", padx=8, fill="x")
+        self._mode_hint = ctk.CTkLabel(
+            tab,
+            text=MODE_HINTS[self._saved_mode],
+            justify="left",
+            text_color=SECONDARY_TEXT,
+            font=font_for("small"),
+        )
+        self._mode_hint.pack(anchor="w", padx=8, pady=(4, 0))
+        ctk.CTkLabel(
+            tab,
+            text="Changing the model starts a new, empty memory state.",
+            justify="left",
+            text_color=WARNING_TEXT,
             font=font_for("small"),
         ).pack(anchor="w", padx=8, pady=(4, 0))
 

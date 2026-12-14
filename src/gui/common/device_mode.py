@@ -1,6 +1,7 @@
 """
-Switching the main window between the DM41L, DM41X and PX-41CX modes
-(GitHub issues #43, #77 and #82).
+Switching the main window between the modes its app offers (GitHub issues
+#43, #77, #82 and #93): DM41L and DM41X in DM41_Explorer. PX41_Explorer has
+only PX-41CX mode, so it never switches.
 
 The mode itself is `MainWindow.mode`, the single source of truth for
 the memory map in use. `ModeSwitcher` holds the ways it changes: from

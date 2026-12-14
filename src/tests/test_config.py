@@ -2,7 +2,7 @@ import json
 import os
 import platform
 import pytest
-from config import FONT_ROLES, ProjectConfig
+from config import FONT_ROLES, ProjectConfig, PX41Config
 from memory import DeviceMode
 
 running_as_root = hasattr(os, "geteuid") and os.geteuid() == 0
@@ -237,6 +237,74 @@ def test_a_saved_mode_survives_a_restart(prefs_file):
     second = ProjectConfig()
     second.load()
     assert second.mode is DeviceMode.DM41L
+
+
+# -- Each app's own modes (#93) ---------------------------------------------
+
+
+def test_dm41_explorer_offers_the_dm41l_and_dm41x_modes():
+    assert ProjectConfig.MODES == (DeviceMode.DM41L, DeviceMode.DM41X)
+    assert ProjectConfig.DEFAULT_MODE in ProjectConfig.MODES
+
+
+def test_a_px41cx_mode_saved_before_93_reads_as_the_default(prefs_file):
+    """DM41_Explorer had a PX-41CX mode until #93. A preferences file that
+    still says so opens in DM41X mode, and the file isn't rewritten just
+    by reading it."""
+    prefs_file.write_text(json.dumps({"mode": "PX-41CX"}))
+    config = ProjectConfig()
+    config.load()
+    assert config.mode is DeviceMode.DM41X
+    assert json.loads(prefs_file.read_text())["mode"] == "PX-41CX"
+
+
+def test_setting_a_mode_the_app_does_not_offer_stores_its_default(prefs_file):
+    config = ProjectConfig()
+    config.mode = DeviceMode.DM41L
+    config.mode = DeviceMode.PX41CX
+    assert config.mode is DeviceMode.DM41X
+    config.save()
+    assert json.loads(prefs_file.read_text())["mode"] == "DM41X"
+
+
+@pytest.fixture
+def px41_prefs_file(tmp_path, monkeypatch):
+    path = tmp_path / ".px41_test_prefs.json"
+    monkeypatch.setattr(PX41Config, "PREFS_FILE", path)
+    return path
+
+
+def test_px41_explorer_has_its_own_preferences_file():
+    assert PX41Config.PREFS_FILE.name == ".px41_explorer.json"
+    assert PX41Config.PREFS_FILE != ProjectConfig.PREFS_FILE
+
+
+def test_px41_explorer_has_only_the_px41cx_mode(px41_prefs_file):
+    assert PX41Config.MODES == (DeviceMode.PX41CX,)
+    assert PX41Config().mode is DeviceMode.PX41CX
+
+
+@pytest.mark.parametrize("saved", ["DM41L", "DM41X", "nonsense"])
+def test_px41_explorer_reads_any_other_mode_as_px41cx(px41_prefs_file, saved):
+    px41_prefs_file.write_text(json.dumps({"mode": saved}))
+    config = PX41Config()
+    config.load()
+    assert config.mode is DeviceMode.PX41CX
+
+
+def test_the_two_apps_save_to_their_own_files(prefs_file, px41_prefs_file):
+    """Saving one app's preferences never touches the other's file, and
+    PX41_Explorer's XROM libraries live in a folder of its own."""
+    dm41 = ProjectConfig()
+    dm41.color_theme = "green"
+    dm41.save()
+    px41 = PX41Config()
+    px41.color_theme = "dark-blue"
+    px41.save()
+    assert json.loads(prefs_file.read_text())["color_theme"] == "green"
+    assert json.loads(px41_prefs_file.read_text())["color_theme"] == "dark-blue"
+    assert json.loads(px41_prefs_file.read_text())["mode"] == "PX-41CX"
+    assert px41.xrom_directory != dm41.xrom_directory
 
 
 def test_failed_save_leaves_the_existing_prefs_file_intact(prefs_file, monkeypatch):

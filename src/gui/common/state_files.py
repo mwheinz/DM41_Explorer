@@ -7,7 +7,9 @@ A DM41L `.dm41` state and a DM41X `.d41` state file are the same text
 format, so a file cannot say which model wrote it: a state is always
 opened with the app's current mode, and one too large for that mode is
 offered the DM41X mode instead (gui/common/device_mode.py). A PX-41CX `.px41`
-dump is a variant of the same format (#82).
+dump is a variant of the same format (#82). Only the app's own modes are
+ever offered (its config's MODES, #93): DM41_Explorer opens a `.px41` dump
+in DM41L or DM41X mode, and PX41_Explorer has no other mode to offer.
 """
 
 import logging
@@ -180,11 +182,12 @@ class StateFiles:
         (or whether to prompt at all) differs by caller.
 
         A state is opened with the current mode's profile. If its header
-        says another mode's calculator wrote it (a PX-41CX dump, #82), the
-        user is offered that mode; declining opens it in the current one,
-        if it fits. If it does not fit the current model, the user is
-        offered a mode it fits -- the one that wrote it, else DM41X -- and
-        declining leaves the open state alone (see
+        says another mode's calculator wrote it (a PX-41CX dump, #82) and
+        the app has that mode, the user is offered it; declining opens it
+        in the current one, if it fits. If it does not fit the current
+        model, the user is offered a mode of the app's that it fits -- the
+        one that wrote it, else DM41X -- and declining leaves the open
+        state alone (see
         ModeSwitcher.offer_switch_for_load), so nothing is assigned here
         until that is settled."""
         app = self.app
@@ -197,19 +200,24 @@ class StateFiles:
 
         findings = evaluate_mode_switch(loaded, app.profile)
         written_by = DeviceMode.that_wrote(loaded.header)
+        offered = app.config_store.MODES
         target = None
         if (
-            written_by is not None
+            written_by in offered
             and written_by is not app.mode
             and not evaluate_mode_switch(loaded, written_by.profile)
         ):
             target = written_by
-        elif findings and not evaluate_mode_switch(loaded, DeviceMode.DM41X.profile):
+        elif (
+            findings
+            and DeviceMode.DM41X in offered
+            and not evaluate_mode_switch(loaded, DeviceMode.DM41X.profile)
+        ):
             target = DeviceMode.DM41X
         elif findings:
-            # It does not fit DM41X mode either -- an XM directory that
-            # cannot be read in any mode -- so offering that mode as the
-            # cure would be wrong (GitHub issue #68). It opens as it is,
+            # No mode the app offers fits it either -- an XM directory that
+            # cannot be read in any mode -- so offering one as the cure
+            # would be wrong (GitHub issue #68). It opens as it is,
             # as it would in DM41X mode, and the XM Files tab says why
             # the directory cannot be listed.
             logger.warning(

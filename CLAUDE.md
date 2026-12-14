@@ -16,7 +16,8 @@ dm41-venv/bin/ruff check .
 dm41-venv/bin/python -m pytest                   # ASK FIRST (see below); ~75 s
 dm41-venv/bin/python -m pytest src/tests/test_regions.py -k name
 dm41-venv/bin/python -m pytest -m dm41l --dm41l-port=PORT  # real DM41L; + --dm41l-allow-writes
-cd src && ../dm41-venv/bin/python -m gui.app      # run the app
+cd src && ../dm41-venv/bin/python -m gui.app      # run DM41_Explorer
+cd src && ../dm41-venv/bin/python -m gui.px41.app # run PX41_Explorer (no build yet)
 cd src && ../dm41-venv/bin/python -m tests.golden # regenerate golden.json
 ```
 
@@ -88,6 +89,14 @@ its issue ("Part of #61.", "Fifth step of #61."). Wrap at ~72 columns.
     `app.py`, filling the hooks with the DM41L serial console:
     `connection.py`, `port_dialog.py`, `connect_menu.py`,
     `connection_preferences.py` (the Preferences Connection tab).
+  - `gui/px41/` -- PX41_Explorer (#93): `PX41ExplorerApp(MainWindow)`,
+    PX-41CX mode only, no hooks filled yet. Must not import `gui.dm41`
+    or `engine`.
+  - Each app's preferences class (`config.py`) sets its file and the
+    modes it offers: `ProjectConfig` is DM41_Explorer's (DM41L, DM41X;
+    no PX-41CX mode, but it opens and saves `.px41`), `PX41Config`
+    PX41_Explorer's (`~/.px41_explorer.json`). Tests patch
+    `PREFS_FILE` on the class.
   - All fonts come from the roles in `gui/common/fonts.py`
     (`font_for(role)`); `test_no_hardcoded_fonts.py` fails on any literal
     family/size/`CTkFont(...)` elsewhere in `gui/`.

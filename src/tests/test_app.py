@@ -21,7 +21,7 @@ from unittest import mock
 
 from config import ProjectConfig
 from engine.command_engine import CommandEngine
-from memory import DM41L, DM41X, PX41CX, DeviceMode, Memory
+from memory import DM41L, DM41X, DeviceMode, Memory
 import gui.common.main_window as main_window_module
 import gui.dm41.connection as connection_module
 from gui.dm41.app import DM41ExplorerApp
@@ -470,7 +470,7 @@ def test_save_as_keeps_the_files_own_extension(app, name, extension):
 
 @pytest.mark.parametrize(
     "mode, extension",
-    [("DM41X", ".d41"), ("DM41L", ".dm41"), ("PX-41CX", ".px41")],
+    [("DM41X", ".d41"), ("DM41L", ".dm41")],
 )
 def test_save_as_of_a_new_buffer_follows_the_mode(app_in_mode, mode, extension):
     """A buffer with no file of its own gets the extension the current
@@ -504,14 +504,13 @@ def _save_as(app, path):
         # A DM41 state named .px41 is written as a PX-41CX dump...
         ("DM41X", "dm41x_xrom_keys.d41", "copy.px41", "PX41"),
         # ...and a PX-41CX dump named .d41 or .dm41 as a DM41 state.
-        ("PX-41CX", "px41cx_GTO.px41", "copy.d41", "DM41"),
+        ("DM41X", "px41cx_GTO.px41", "copy.d41", "DM41"),
         ("DM41L", "px41cx_GTO.px41", "copy.dm41", "DM41"),
         # A file named .px41 stays one in a DM41 mode.
         ("DM41X", "px41cx_GTO.px41", "copy.px41", "PX41"),
         # Any other extension gets the mode's own layout.
-        ("PX-41CX", None, "notes.txt", "PX41"),
         ("DM41X", None, "notes.txt", "DM41"),
-        ("PX-41CX", "dm41x_xrom_keys.d41", "notes.txt", "PX41"),
+        ("DM41L", "px41cx_GTO.px41", "notes.txt", "DM41"),
     ],
 )
 def test_the_extension_saved_to_decides_the_layout(
@@ -519,10 +518,8 @@ def test_the_extension_saved_to_decides_the_layout(
 ):
     app = app_in_mode(mode)
     if source:
-        # No to the offer of PX-41CX mode a dump brings up in a DM41 mode:
-        # this is about saving it from the mode it was opened in.
-        with _no():
-            app.state_files.load(str(DATA_DIR / source))
+        # A dump fits both DM41 modes, so it opens without a question.
+        app.state_files.load(str(DATA_DIR / source))
     assert app.mode is DeviceMode(mode)
     loaded = Memory.from_string(app.memory.to_string(), profile=app.profile)
 
@@ -974,7 +971,12 @@ def test_a_state_a_dm41l_can_hold_loads_without_an_offer(dm41l_app, state):
     assert dm41l_app.memory_source == DATA_DIR / state
 
 
-# -- A PX-41CX dump offers PX-41CX mode (#82) --------------------------------
+# -- A PX-41CX dump opens in a DM41 mode (#82, #93) --------------------------
+#
+# DM41_Explorer has no PX-41CX mode since #93, so a dump is never offered
+# one: it opens in the current mode, or is offered DM41X mode when it is too
+# large for a DM41L, like any other state. PX41_Explorer's side is in
+# test_px41_app.py.
 
 
 def _px41(tmp_path, name):
@@ -987,69 +989,37 @@ def _px41(tmp_path, name):
 
 
 @pytest.mark.parametrize("mode", ["DM41X", "DM41L"])
-def test_a_px41_dump_offers_px41cx_mode_and_loads_on_yes(app_in_mode, mode):
+def test_a_px41_dump_opens_in_the_current_mode_without_asking(app_in_mode, mode):
+    """An unexpected question fails the test: see no_unexpected_questions."""
     app = app_in_mode(mode)
     path = DATA_DIR / "px41cx_GTO.px41"
-    with _yes() as ask:
-        app.state_files.load(str(path))
-
-    assert ask.call_args.args[2].startswith(
-        "px41cx_GTO.px41 was saved by a PX-41CX.\n\n"
-        "PX-41CX mode can open it.\n\n"
-        f"If you don't switch, it opens in {mode} mode.\n\n"
-    )
-    assert app.mode is DeviceMode.PX41CX
-    assert app.mode_is_temporary, "the offer is for this session only"
-    assert app.memory.profile is PX41CX
-    assert app.memory.header == "PX41"
-    assert app.memory_source == path
-
-
-@pytest.mark.parametrize("mode", ["DM41X", "DM41L"])
-def test_declining_px41cx_mode_opens_the_dump_in_the_current_mode(app_in_mode, mode):
-    """It fits, so declining the switch is not declining the file."""
-    app = app_in_mode(mode)
-    path = DATA_DIR / "px41cx_GTO.px41"
-    with _no():
-        app.state_files.load(str(path))
+    app.state_files.load(str(path))
 
     assert app.mode is DeviceMode(mode)
+    assert not app.mode_is_temporary
+    assert app.memory.profile is DeviceMode(mode).profile
     assert app.memory_source == path
     assert app.memory.header == "PX41", "it is still saved as a PX-41CX dump"
     assert app._status_label.cget("text") == "Loaded state from px41cx_GTO.px41"
 
 
-@pytest.mark.parametrize(
-    "state", ["px41cx_GTO.px41", "px41cx_SIZE300.px41", "dm41x_xrom_keys.d41"]
-)
-def test_px41cx_mode_opens_dumps_and_dm41_states_without_asking(app_in_mode, state):
-    """A DM41 header doesn't say which DM41 saved it, and a PX-41CX has the
-    DM41X's memory map, so neither needs another mode. (An unexpected
-    question fails the test: see no_unexpected_questions.)"""
-    app = app_in_mode("PX-41CX")
-    app.state_files.load(str(DATA_DIR / state))
-    assert app.mode is DeviceMode.PX41CX
-    assert app.memory_source == DATA_DIR / state
-
-
-def test_a_dump_too_large_for_a_dm41l_offers_px41cx_mode_not_dm41x(dm41l_app, tmp_path):
+def test_a_dump_too_large_for_a_dm41l_offers_dm41x_mode(dm41l_app, tmp_path):
     path = _px41(tmp_path, "dm41x_manyfiles.dm41")
     with _yes() as ask:
         dm41l_app.state_files.load(str(path))
 
-    assert ask.call_args.args[2].startswith(
-        "dm41x_manyfiles.px41 was saved by a PX-41CX.\n\n"
+    message = ask.call_args.args[2]
+    assert message.startswith(
         "dm41x_manyfiles.px41 needs more memory than a DM41L has.\n\n"
-        "PX-41CX mode can open it.\n\n"
+        "DM41X mode can open it.\n\n"
     )
-    assert "If you don't switch" not in ask.call_args.args[2]
-    assert dm41l_app.mode is DeviceMode.PX41CX
+    assert "PX-41CX" not in message
+    assert dm41l_app.mode is DeviceMode.DM41X
     assert len(dm41l_app.memory.extended_memory.list_files()) == 59
+    assert dm41l_app.memory.header == "PX41"
 
 
-def test_declining_px41cx_mode_for_a_dump_too_large_aborts_the_load(
-    dm41l_app, tmp_path
-):
+def test_declining_dm41x_mode_for_a_dump_too_large_aborts_the_load(dm41l_app, tmp_path):
     dm41l_app.state_files.load(str(DATA_DIR / "lander.dm41"))
     path = _px41(tmp_path, "dm41x_manyfiles.dm41")
     with _no():
@@ -1058,8 +1028,36 @@ def test_declining_px41cx_mode_for_a_dump_too_large_aborts_the_load(
     assert dm41l_app.mode is DeviceMode.DM41L
     assert dm41l_app.memory_source == DATA_DIR / "lander.dm41"
     assert dm41l_app._status_label.cget("text") == (
-        "Did not load dm41x_manyfiles.px41: needs PX-41CX mode."
+        "Did not load dm41x_manyfiles.px41: needs DM41X mode."
     )
+
+
+def test_a_saved_px41cx_mode_opens_dm41_explorer_in_dm41x_mode(app_in_mode):
+    """A preferences file from before #93 may still say PX-41CX."""
+    app = app_in_mode("PX-41CX")
+    assert app.mode is DeviceMode.DM41X
+    assert not app.mode_is_temporary
+
+
+def _all_widgets(widget):
+    for child in widget.winfo_children():
+        yield child
+        yield from _all_widgets(child)
+
+
+def test_preferences_offer_only_the_dm41_modes(app):
+    import customtkinter as ctk
+
+    dialog = app.show_preferences()
+    try:
+        menus = [
+            w
+            for w in _all_widgets(dialog)
+            if isinstance(w, ctk.CTkOptionMenu) and w._variable is dialog._mode_var
+        ]
+        assert [list(menu._values) for menu in menus] == [["DM41L", "DM41X"]]
+    finally:
+        dialog.destroy()
 
 
 def test_an_unreadable_xm_directory_does_not_offer_dm41x_mode(dm41l_app, tmp_path):
