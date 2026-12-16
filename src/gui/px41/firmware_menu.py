@@ -15,6 +15,7 @@ from px41 import Firmware, FirmwareError
 logger = logging.getLogger(__name__)
 
 OPEN_LABEL = "Open Firmware Image..."
+RECOVERY_LABEL = "Flash Recovery Image..."
 
 
 class FirmwareWindows:
@@ -58,9 +59,26 @@ class FirmwareWindows:
             resolved,
             self.app.config_store,
             on_closed=self.windows.remove,
+            on_flash=self.app.flash.start,
         )
         self.windows.append(window)
         return window
+
+    def flash_recovery(self, path=None):
+        """Firmware > Flash Recovery Image...: puts an image back, typically
+        the installed.hex an earlier flash saved (#98)."""
+        path = path or filedialog.askopenfilename(
+            title="Flash Recovery Image", filetypes=HEX_TYPES
+        )
+        if not path:
+            return None
+        try:
+            firmware = Firmware.from_file(path)
+        except (OSError, FirmwareError) as e:
+            logger.error("Could not open recovery image %s: %s", path, e)
+            messagebox.showerror("Could Not Open Firmware Image", str(e))
+            return None
+        return self.app.flash.start(firmware, Path(path).name, recovery=True)
 
     def close_all(self) -> bool:
         """Closes every window, each asking about unsaved changes first.
@@ -78,5 +96,9 @@ class FirmwareMenu:
     def __init__(self, menubar, firmware: FirmwareWindows):
         menu = AppMenu(menubar, tearoff=0)
         menu.add_command(label=OPEN_LABEL, command=firmware.open, underline=0)
+        menu.add_separator()
+        menu.add_command(
+            label=RECOVERY_LABEL, command=firmware.flash_recovery, underline=0
+        )
         self.menu = menu
         menubar.add_cascade(label="Firmware", menu=menu)

@@ -94,7 +94,7 @@ class FirmwareWindow(ctk.CTkToplevel):
     `path`. `config` is the app's preferences (for the user's XROM
     libraries); `on_closed(window)` is called once it has closed."""
 
-    def __init__(self, master, firmware, path, config, on_closed=None):
+    def __init__(self, master, firmware, path, config, on_closed=None, on_flash=None):
         super().__init__(master)
         self.firmware = firmware
         self.source_path = Path(path).resolve()
@@ -102,6 +102,7 @@ class FirmwareWindow(ctk.CTkToplevel):
         self._original = firmware.copy()
         self._saved = firmware.copy()
         self._on_closed = on_closed
+        self._on_flash = on_flash
         self.read_only = bool(firmware.problems())
         if platform.system() == "Darwin" and hasattr(master, "_menubar"):
             self.config(menu=master._menubar)
@@ -218,6 +219,11 @@ class FirmwareWindow(ctk.CTkToplevel):
         self.state_label.pack(side="left")
         self.save_button = ctk.CTkButton(row, text="Save As...", command=self.save_as)
         self.save_button.pack(side="right")
+        self.flash_button = ctk.CTkButton(
+            row, text="Flash to PX-41CX...", command=self.flash
+        )
+        if self._on_flash is not None:
+            self.flash_button.pack(side="right", padx=(0, 8))
         ctk.CTkButton(row, text="Close", command=self.close).pack(
             side="right", padx=(0, 8)
         )
@@ -294,6 +300,7 @@ class FirmwareWindow(ctk.CTkToplevel):
             text="" if fw.can_set_language else "Firmware before 0.903 can't change it."
         )
         self.save_button.configure(state="disabled" if self.read_only else "normal")
+        self.flash_button.configure(state="disabled" if self.read_only else "normal")
         self.state_label.configure(text="Unsaved changes" if self.modified else "")
         self._update_buttons()
 
@@ -548,6 +555,18 @@ class FirmwareWindow(ctk.CTkToplevel):
         self._saved = self.firmware.copy()
         self._changed()
         return path
+
+    def flash(self):
+        """Flash to PX-41CX... (#98): the image as saved, so a file holds
+        what the calculator will."""
+        if self.read_only or self._on_flash is None:
+            return None
+        if self.modified:
+            message = "Save the image first, so a file holds what you flash."
+            logger.error("Firmware not flashed: %s has unsaved changes", self.path)
+            messagebox.showerror("Save First", message, parent=self)
+            return None
+        return self._on_flash(self.firmware, self.path.name)
 
     def close(self):
         """Closes the window, asking first if it has unsaved changes.

@@ -6,6 +6,11 @@ Each transfer needs the user at the calculator, so the dialog says what to
 do there, shows what the app is waiting for, and runs the transfer off the
 Tk thread, so the window keeps drawing and Cancel works. The work itself
 belongs to gui/px41/transfer.py; this module only shows it.
+
+A firmware flash (gui/px41/flash.py, #98) runs several stages in one
+dialog: set_primary() offers the next one, post_status() reports progress
+from the worker, and set_cancellable(False) holds Cancel while the chip is
+being written.
 """
 
 import logging
@@ -16,6 +21,7 @@ import threading
 import customtkinter as ctk
 
 from engine.px41_link import Cancelled, PX41LinkError
+from px41.updi import UpdiCancelled, UpdiError
 from gui.common.contrast import SECONDARY_TEXT, WARNING_TEXT
 from gui.common.dialog_common import BUTTON_WIDTH, fit_dialog, scaled
 from gui.common.fonts import font_for
@@ -56,6 +62,7 @@ class TransferDialog(ctk.CTkToplevel):
         self._cancel = threading.Event()
         self._results = queue.Queue()
         self._busy = False
+        self._cancellable = True
         self.error = None
         """The message of the last failure shown, for tests and the log."""
 
@@ -114,13 +121,51 @@ class TransferDialog(ctk.CTkToplevel):
         if self._primary is not None and self._primary.cget("state") == "normal":
             self._primary.invoke()
 
+    def set_primary(self, text: str, command):
+        """Shows the primary button as `text`, running `command`, enabled;
+        for the next stage of a dialog that runs several."""
+        if self._primary is None:
+            self._primary = ctk.CTkButton(
+                self._cancel_button.master, width=scaled(BUTTON_WIDTH)
+            )
+            self._primary.pack(side="right")
+            self.bind("<Return>", lambda _event: self._press_primary())
+        self._primary.configure(text=text, command=command, state="normal")
+        self._cancel_button.configure(text="Cancel")
+        self._primary.focus_set()
+        self._grow()
+
+    def set_cancellable(self, cancellable: bool):
+        """Whether Cancel, Escape and the close box work; not while the
+        chip is being written (#98)."""
+        self._cancellable = cancellable
+        self._cancel_button.configure(state="normal" if cancellable else "disabled")
+
+    def post_status(self, text: str):
+        """set_status() from the worker thread: shown on the next poll."""
+        self._results.put(("status", text))
+
+    def _grow(self):
+        """Makes the dialog big enough for what it shows now: its text and
+        buttons change from step to step (#98), but fit_dialog() sized it
+        for the first one. It never shrinks or moves."""
+        self.update_idletasks()
+        undo = self._reverse_window_scaling
+        width = undo(max(self.winfo_width(), self.winfo_reqwidth()))
+        height = undo(max(self.winfo_height(), self.winfo_reqheight()))
+        if (width, height) != (undo(self.winfo_width()), undo(self.winfo_height())):
+            self.minsize(width, height)
+            self.geometry(f"{width}x{height}")
+
     def set_steps(self, text: str):
         self._steps.configure(text=text)
+        self._grow()
 
     def set_status(self, text: str, *, warning=False):
         self._status.configure(
             text=text, text_color=WARNING_TEXT if warning else SECONDARY_TEXT
         )
+        self._grow()
 
     def run(self, status: str, work, on_success):
         """Shows `status` and runs `work(is_cancelled)` on a worker thread.
@@ -128,6 +173,7 @@ class TransferDialog(ctk.CTkToplevel):
         is shown in the dialog (and logged) and the dialog stays open, so
         the user can read it; Cancelled closes the dialog."""
         self._busy = True
+        self._cancel.clear()
         self.error = None
         if self._primary is not None:
             self._primary.configure(state="disabled")
@@ -143,19 +189,23 @@ class TransferDialog(ctk.CTkToplevel):
         self.after(POLL_MS, lambda: self._poll(on_success))
 
     def _poll(self, on_success):
-        try:
-            kind, value = self._results.get_nowait()
-        except queue.Empty:
-            if self.winfo_exists():
-                self.after(POLL_MS, lambda: self._poll(on_success))
-            return
+        while True:
+            try:
+                kind, value = self._results.get_nowait()
+            except queue.Empty:
+                if self.winfo_exists():
+                    self.after(POLL_MS, lambda: self._poll(on_success))
+                return
+            if kind != "status":
+                break
+            self.set_status(value)
         self._busy = False
         if kind == "ok":
             on_success(value)
-        elif isinstance(value, Cancelled):
+        elif isinstance(value, (Cancelled, UpdiCancelled)):
             logger.info("%s: cancelled", self.title())
             self.destroy()
-        elif isinstance(value, PX41LinkError):
+        elif isinstance(value, (PX41LinkError, UpdiError)):
             self.fail(str(value))
         else:
             logger.error("%s failed", self.title(), exc_info=value)
@@ -175,12 +225,15 @@ class TransferDialog(ctk.CTkToplevel):
         if self._primary is not None:
             self._primary.pack_forget()
             self._primary = None
+        self.set_cancellable(True)
         self._cancel_button.configure(text="Close")
         self._cancel_button.focus_set()
 
     def cancel(self):
         """Cancel, Escape or the close box. A transfer under way is asked to
         stop; the dialog closes once it has (see _poll)."""
+        if not self._cancellable:
+            return
         if self._busy:
             self._cancel.set()
             self.set_status("Cancelling...")

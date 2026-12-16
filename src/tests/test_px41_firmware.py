@@ -375,3 +375,26 @@ def test_an_image_saved_unchanged_reads_back_the_same(firmware, tmp_path):
     assert again.data == firmware.data
     assert again.defined == firmware.defined
     assert firmware.differences(again) == []
+
+
+# -- What a flash changes (#98) -------------------------------------------------
+
+
+def test_flash_changes_of_an_edit():
+    installed = image()
+    edited = installed.copy()
+    edited.set_info_line(2, "| Built by: You")
+    edited.clear_slot(12)
+    regions, edit = fw.flash_changes(installed, edited)
+    assert regions == ["slot table", "slot 12 name", "Info line 2"]
+    assert edit
+
+
+def test_flash_changes_of_other_firmware():
+    regions, edit = fw.flash_changes(image(), image(version="0.904"))
+    assert not edit
+    assert "other" in regions
+
+
+def test_flash_changes_of_the_same_image():
+    assert fw.flash_changes(image(), image()) == ([], True)

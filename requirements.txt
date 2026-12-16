@@ -9,3 +9,12 @@ pyserial==3.5
 reportlab==5.1.0
 charset-normalizer==3.5.2
 pillow==12.3.0
+# Flashing PX-41CX firmware over serial UPDI (issue #98), and its
+# dependencies.
+pymcuprog==3.19.4.61
+pyedbglib==2.24.2.18
+IntelHex==2.3.0
+PyYAML==6.0.5
+appdirs==1.4.4
+hidapi==0.16.0
+Cython==3.3.2

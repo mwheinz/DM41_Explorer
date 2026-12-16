@@ -82,7 +82,9 @@ its issue ("Part of #61.", "Fifth step of #61."). Wrap at ~72 columns.
   (`INFO_LINES_BY_VERSION`); an unknown version is read-only there. The
   images are copyrighted, so CI tests build synthetic ones and
   `test_px41_firmware_images.py` checks real ones on request (`-m
-  px41_firmware`), against px41cx-utility too.
+  px41_firmware`), against px41cx-utility too. `updi.py` reads and
+  writes the flash over serial UPDI through pymcuprog (#98), imported
+  only when used; it never writes fuses and raises `UpdiError`.
 - `engine/` -- serial console protocol (`SerialManager`, `CommandEngine`,
   command classes). `tools/fake_dm41_device.py` fakes a device on a pty.
   `px41_link.py` is the PX-41CX's COM DUMP/LOAD over USB serial (#94): no
@@ -108,7 +110,11 @@ its issue ("Part of #61.", "Fifth step of #61."). Wrap at ~72 columns.
     thread), `calculator_menu.py`, `connection_preferences.py`; and the
     Firmware window (#97) on `px41/`: `firmware_menu.py` (one window per
     image), `firmware_window.py` (slots, clashes, Info lines, language,
-    Save As only, never over the opened file), `firmware_slot_dialog.py`.
+    Save As only, never over the opened file), `firmware_slot_dialog.py`;
+    and flashing (#98): `flash.py` saves a read-back of the installed
+    firmware to a backup folder, writes, and reads back, all in one
+    `TransferDialog`. Every UPDI session clears the calculator's memory
+    and resets its clock; the user is warned, not made to save it.
     Must not import `gui.dm41`, or anything in `engine` but
     `engine.px41_link`. `gui/common` must not import `px41`.
     `tests/px41_images.py` builds the synthetic images its tests use.

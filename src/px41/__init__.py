@@ -10,6 +10,7 @@ from .firmware import (
     Firmware,
     FirmwareError,
     Slot,
+    flash_changes,
     load_rom_file,
     pack_rom,
     read_rom_file,
@@ -17,6 +18,7 @@ from .firmware import (
     unpack_rom,
 )
 from .intel_hex import HexError
+from .updi import Updi, UpdiCancelled, UpdiError
 
 __all__ = [
     "LANGUAGES",
@@ -25,9 +27,13 @@ __all__ = [
     "FirmwareError",
     "HexError",
     "Slot",
+    "flash_changes",
     "load_rom_file",
     "pack_rom",
     "read_rom_file",
     "rom_file_bytes",
     "unpack_rom",
+    "Updi",
+    "UpdiCancelled",
+    "UpdiError",
 ]

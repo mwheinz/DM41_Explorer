@@ -11,7 +11,9 @@ offers (#94):
 - the Calculator menu and its shortcuts (gui/px41/calculator_menu.py);
 - the Connection tab of Preferences (gui/px41/connection_preferences.py);
 - `firmware` and the Firmware menu (gui/px41/firmware_menu.py, #97): a
-  window per firmware image, for choosing its modules and Info lines.
+  window per firmware image, for choosing its modules and Info lines;
+- `flash` (gui/px41/flash.py, #98): flashing an image, with the memory
+  saved before and loaded back after.
 
 The PX-41CX reports no battery level or clock over the link, so the status
 bar has nothing of its own.
@@ -25,6 +27,7 @@ from gui.common.main_window import MainWindow
 from gui.px41.calculator_menu import CalculatorMenu
 from gui.px41.connection_preferences import ConnectionPreferencesPage
 from gui.px41.firmware_menu import FirmwareMenu, FirmwareWindows
+from gui.px41.flash import Flash
 from gui.px41.transfer import Transfer
 
 APP_NAME = "PX41_Explorer"
@@ -40,6 +43,7 @@ class PX41ExplorerApp(MainWindow):
 
     def _create_device_parts(self):
         self.transfer = Transfer(self)
+        self.flash = Flash(self)
         self.firmware = FirmwareWindows(self)
 
     def add_device_menus(self, menubar, accelerator: str):

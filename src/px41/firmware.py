@@ -586,5 +586,27 @@ class Firmware:
         return [Difference(*run) for run in runs]
 
 
+# Regions the Firmware window edits (#97): an image whose differences from
+# the installed firmware all fall in these is an edit of it (#98).
+EDITABLE_REGIONS = ("slot table", "date language")
+EDITABLE_PREFIXES = ("slot ", "Info line ")
+
+
+def flash_changes(installed: Firmware, image: Firmware):
+    """What flashing `image` over `installed` (a read-back) changes, as
+    (regions, edit): the regions that differ, in order, and whether they
+    are all ones the Firmware window edits, so the image is an edit of the
+    installed firmware rather than other firmware. Only bytes count: a
+    flash writes all 128 KB, BLANK where the image defines nothing."""
+    whole = Firmware(image.data)
+    regions = list(
+        dict.fromkeys(d.region for d in Firmware(installed.data).differences(whole))
+    )
+    edit = all(
+        r in EDITABLE_REGIONS or r.startswith(EDITABLE_PREFIXES) for r in regions
+    )
+    return regions, edit
+
+
 def _printable(text: str) -> bool:
     return all(0x20 <= ord(c) <= 0x7E for c in text)

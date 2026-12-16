@@ -121,6 +121,26 @@ has the calculator's manuals, which explain sending and receiving dumps with a
 terminal program such as CoolTerm. DM41_Explorer doesn't talk to the PX-41CX
 itself yet; it opens and saves the dump files.
 
+#### Recovering a PX-41CX after a failed flash
+
+PX41_Explorer (still in development) can flash PX-41CX firmware. Flashing
+erases the calculator's memory, so save it first with Get State if you want
+it. Before writing, the app reads back the installed firmware and saves it
+(`installed.hex`) in a new folder under `PX41_Explorer Backups` in your home
+folder, with a `report.txt` of each step. If a flash goes wrong, choose
+Firmware → Flash Recovery Image... and pick that `installed.hex`.
+
+If the app can't, flash it by hand with Microchip's
+[pymcuprog](https://pypi.org/project/pymcuprog/), with the switch on FLASH
+(the port name differs by computer):
+
+```sh
+pymcuprog write -t uart -u /dev/cu.wchusbserial210 -d avr128da32 -f installed.hex --erase --verify
+```
+
+Use `avr128da28` on a board with the 28-pin chip. Then set the switch to RUN
+and set the clock.
+
 ## The Tabs
 
 ### Overview Tab
