@@ -75,7 +75,13 @@ def _row(window, index):
 
 def test_the_firmware_menu_opens_images(app):
     menubar = app.firmware_menu.menu.master
-    labels = [menubar.entrycget(i, "label") for i in range(menubar.index("end") + 1)]
+    # Linux and Windows menubars start with a tear-off entry, which has no
+    # label.
+    labels = [
+        menubar.entrycget(i, "label")
+        for i in range(menubar.index("end") + 1)
+        if menubar.type(i) == "cascade"
+    ]
     assert "Firmware" in labels
     menu = app.firmware_menu.menu
     assert menu.entrycget(0, "label") == OPEN_LABEL
