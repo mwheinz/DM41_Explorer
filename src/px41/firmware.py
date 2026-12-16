@@ -449,6 +449,10 @@ class Firmware:
         return address if not any(ends) else None
 
     @property
+    def can_set_info_lines(self) -> bool:
+        return self.info_address is not None
+
+    @property
     def info_lines(self) -> list:
         """The four Info lines as bytes (they may hold the calculator's box
         characters), or None if their address isn't known."""
@@ -487,6 +491,11 @@ class Firmware:
             if found >= 0:
                 return language, found
         return None
+
+    @property
+    def can_set_language(self) -> bool:
+        """Whether set_language() works: 0.903 and later."""
+        return self._date_table() is not None
 
     @property
     def language(self) -> str:

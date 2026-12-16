@@ -155,7 +155,7 @@ def test_info_lines_match_px41cx_utility(firmware, image_path, utility, tmp_path
 def test_the_date_language_matches_px41cx_utility(
     firmware, image_path, utility, tmp_path
 ):
-    if firmware.language is None or firmware._date_table() is None:
+    if not firmware.can_set_language:
         pytest.skip("no months-and-days table (before 0.903)")
     theirs = _utility_edit(utility, image_path, tmp_path, "-ger")
     mine = firmware.copy()

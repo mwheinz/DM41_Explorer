@@ -105,8 +105,13 @@ its issue ("Part of #61.", "Fifth step of #61."). Wrap at ~72 columns.
   - `gui/px41/` -- PX41_Explorer (#93): `PX41ExplorerApp(MainWindow)`,
     PX-41CX mode only, filling the hooks with Get/Send State (#94):
     `transfer.py`, `transfer_dialog.py` (runs a transfer off the Tk
-    thread), `calculator_menu.py`, `connection_preferences.py`. Must not
-    import `gui.dm41`, or anything in `engine` but `engine.px41_link`.
+    thread), `calculator_menu.py`, `connection_preferences.py`; and the
+    Firmware window (#97) on `px41/`: `firmware_menu.py` (one window per
+    image), `firmware_window.py` (slots, clashes, Info lines, language,
+    Save As only, never over the opened file), `firmware_slot_dialog.py`.
+    Must not import `gui.dm41`, or anything in `engine` but
+    `engine.px41_link`. `gui/common` must not import `px41`.
+    `tests/px41_images.py` builds the synthetic images its tests use.
   - Each app's preferences class (`config.py`) sets its file and the
     modes it offers: `ProjectConfig` is DM41_Explorer's (DM41L, DM41X;
     no PX-41CX mode, but it opens and saves `.px41`), `PX41Config`

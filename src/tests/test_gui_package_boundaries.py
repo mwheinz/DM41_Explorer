@@ -3,8 +3,9 @@ so it must not depend on any one of them, and the apps don't depend on each
 other.
 
 The modules in src/gui/common/ may not import gui/dm41/ (DM41_Explorer's
-serial console and its window), gui/px41/ (PX41_Explorer) or engine/ (the
-DM41L console protocol). Those in gui/px41/ may not import gui/dm41/, or
+serial console and its window), gui/px41/ (PX41_Explorer), engine/ (the
+DM41L console protocol) or px41/ (PX-41CX firmware, #96, used by
+PX41_Explorer's Firmware window, #97). Those in gui/px41/ may not import gui/dm41/, or
 anything in engine/ but the PX-41CX's own link (engine/px41_link.py, #94).
 An app reaches the shared window only the other way round, by subclassing
 MainWindow and filling in its hooks.
@@ -23,7 +24,7 @@ COMMON_DIR = GUI_DIR / "common"
 PX41_DIR = GUI_DIR / "px41"
 
 # Packages each folder's modules must not import.
-FORBIDDEN = ("gui.dm41", "gui.px41", "engine")
+FORBIDDEN = ("gui.dm41", "gui.px41", "engine", "px41")
 PX41_FORBIDDEN = ("gui.dm41", "engine")
 PX41_ALLOWED = ("engine.px41_link",)
 
@@ -113,6 +114,8 @@ def test_every_shared_module_is_checked():
         "from gui import dm41",
         "import gui.dm41.app as app",
         "from gui.px41.app import PX41ExplorerApp",
+        "from px41 import Firmware",
+        "import px41.intel_hex",
         "def f():\n    from engine import commands",
     ],
 )
@@ -127,6 +130,7 @@ def test_the_checker_finds_a_forbidden_import(source):
         "from gui.common import main_window",
         "from memory import Memory",
         "import engineering",
+        "import px41_notes",
         "from gui.dm41x_notes import x",
         "from . import fonts",
     ],

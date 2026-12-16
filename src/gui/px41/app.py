@@ -9,10 +9,12 @@ offers (#94):
 
 - `transfer` (gui/px41/transfer.py): Get State and Send State;
 - the Calculator menu and its shortcuts (gui/px41/calculator_menu.py);
-- the Connection tab of Preferences (gui/px41/connection_preferences.py).
+- the Connection tab of Preferences (gui/px41/connection_preferences.py);
+- `firmware` and the Firmware menu (gui/px41/firmware_menu.py, #97): a
+  window per firmware image, for choosing its modules and Info lines.
 
 The PX-41CX reports no battery level or clock over the link, so the status
-bar has nothing of its own. Its Firmware window comes later in #87.
+bar has nothing of its own.
 
 Run it from src/ with `python -m gui.px41.app`.
 """
@@ -22,6 +24,7 @@ from gui.common import main_window
 from gui.common.main_window import MainWindow
 from gui.px41.calculator_menu import CalculatorMenu
 from gui.px41.connection_preferences import ConnectionPreferencesPage
+from gui.px41.firmware_menu import FirmwareMenu, FirmwareWindows
 from gui.px41.transfer import Transfer
 
 APP_NAME = "PX41_Explorer"
@@ -37,9 +40,18 @@ class PX41ExplorerApp(MainWindow):
 
     def _create_device_parts(self):
         self.transfer = Transfer(self)
+        self.firmware = FirmwareWindows(self)
 
     def add_device_menus(self, menubar, accelerator: str):
         self.calculator_menu = CalculatorMenu(menubar, self.transfer, accelerator)
+        self.firmware_menu = FirmwareMenu(menubar, self.firmware)
+
+    def on_close(self):
+        """Firmware windows ask about their unsaved changes before the
+        memory buffer does; keeping one open keeps the app open."""
+        if not self._closing and not self.firmware.close_all():
+            return
+        super().on_close()
 
     def bind_device_shortcuts(self, accelerator: str):
         CalculatorMenu.bind_shortcuts(self, accelerator)
