@@ -251,13 +251,21 @@ def test_a_port_that_does_not_come_back_is_explained(app, calculator):
     assert calculator.writes == 0
 
 
-def test_the_dialog_grows_to_fit_each_step(app, calculator):
-    """#98: the read step's dialog cut off its buttons."""
+def test_the_dialog_grows_to_fit_each_step(app, calculator, monkeypatch):
+    """#98: the read step's dialog cut off its buttons. Checks the size the
+    dialog asks for, not the size it ends up with: window managers apply
+    that later, Windows' especially."""
     dialog = app.flash.start(_edited(), "edited.hex")
     app.update()
+    asked = []
+    monkeypatch.setattr(dialog, "geometry", lambda size=None: asked.append(size))
+    monkeypatch.setattr(dialog, "minsize", lambda *size: None)
     dialog.set_status("A long outcome. " * 40)
-    app.update()
-    assert dialog.winfo_height() >= dialog.winfo_reqheight()
+    assert asked, "a taller status should resize the dialog"
+    width, height = (int(n) for n in asked[-1].split("x"))
+    undo = dialog._reverse_window_scaling
+    assert height >= undo(dialog.winfo_reqheight())
+    assert width >= undo(dialog.winfo_reqwidth())
 
 
 def test_a_damaged_image_is_not_flashed(app, calculator, monkeypatch):
