@@ -41,7 +41,13 @@ from gui.common.tab_common import (
 from gui.px41.firmware_slot_dialog import SlotDialog
 from memory.xrom_import import user_library_paths
 from memory.xrom_library import load_libraries
-from px41 import LANGUAGES, FirmwareError, load_rom_file, rom_file_bytes
+from px41 import (
+    LANGUAGES,
+    FirmwareError,
+    info_line_text,
+    load_rom_file,
+    rom_file_bytes,
+)
 from px41.firmware import INFO_LINE_LENGTH, USER_SLOTS
 
 logger = logging.getLogger(__name__)
@@ -79,14 +85,6 @@ def module_title(slot, libraries) -> str:
             ):
                 return f"{library.title} (XROM {slot.xrom:02d})"
     return f"XROM {slot.xrom:02d}, {slot.function_count} functions, no library"
-
-
-def _line_text(raw: bytes):
-    """An Info line as text for its field, or None if it holds the
-    calculator's box-drawing characters, which a field can't show."""
-    if all(0x20 <= b <= 0x7E for b in raw):
-        return raw.decode("ascii").rstrip()
-    return None
 
 
 class FirmwareWindow(ctk.CTkToplevel):
@@ -186,11 +184,13 @@ class FirmwareWindow(ctk.CTkToplevel):
         self.info_note.pack(padx=16, fill="x")
         self.info_vars = []
         self.info_entries = []
-        self._box_lines = []
+        # Lines a field can't show (bytes other than text and the box
+        # characters): kept as they are unless typed in.
+        self._unshown_lines = []
         for number, raw in enumerate(self.firmware.info_lines or [b""] * 4, start=1):
-            text = _line_text(raw)
+            text = info_line_text(raw)
             if text is None:
-                self._box_lines.append(number)
+                self._unshown_lines.append(number)
             var = ctk.StringVar(value=text or "")
             entry = ctk.CTkEntry(self, textvariable=var, font=font_for("mono"))
             entry.pack(padx=16, pady=2, fill="x")
@@ -472,11 +472,12 @@ class FirmwareWindow(ctk.CTkToplevel):
             f"Up to {INFO_LINE_LENGTH} characters each, shown in the calculator's "
             "Info menu."
         )
-        if self._box_lines:
-            numbers = " and ".join(str(n) for n in self._box_lines)
+        hint += " An empty line is written blank."
+        if self._unshown_lines:
+            numbers = " and ".join(str(n) for n in self._unshown_lines)
             hint += (
-                f" Line{'s' if len(self._box_lines) > 1 else ''} {numbers} "
-                "hold the box border, shown empty here; they keep it unless "
+                f" Line{'s' if len(self._unshown_lines) > 1 else ''} {numbers} "
+                "hold characters that can't be shown here; they're kept unless "
                 "you type in them."
             )
         return hint
@@ -504,9 +505,22 @@ class FirmwareWindow(ctk.CTkToplevel):
         """The changes since the image was opened, by region."""
         return self._original.differences(self.firmware)
 
+    def _blank_empty_lines(self):
+        """An empty Info field means a blank line, not the line the image
+        had (#98): write it so, except for lines a field can't show."""
+        if self.read_only or not self.firmware.can_set_info_lines:
+            return
+        for number, var in enumerate(self.info_vars, start=1):
+            if var.get() or number in self._unshown_lines:
+                continue
+            if self.firmware.info_lines[number - 1].strip(b" "):
+                self.firmware.set_info_line(number, "")
+        self._refresh_state()
+
     def save_as(self, path=None):
         if self.read_only:
             return None
+        self._blank_empty_lines()
         changes = self.change_list()
         unknown = [c for c in changes if c.region == "other"]
         if unknown:

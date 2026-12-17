@@ -289,14 +289,43 @@ def test_the_slot_dialog_shows_a_refusal_and_stays_open(app):
 
 def test_info_lines_edit_the_image(app, tmp_path):
     window = _open(app, tmp_path)
-    # Lines 1 and 4 are the box border, which a field can't show.
-    assert [v.get() for v in window.info_vars][0] == ""
+    # Lines 1 and 4 are the box border, shown as Unicode box characters.
+    assert window.info_vars[0].get() == "┌" + "─" * 29 + "┐"
+    assert window.info_vars[3].get() == "└" + "─" * 29 + "┘"
     assert window.info_vars[1].get() == "| Built by: Me!".ljust(30) + "|"
-    assert "Lines 1 and 4 hold the box border" in window.info_note.cget("text")
+    assert "An empty line is written blank" in window.info_note.cget("text")
     window.info_vars[1].set("Owner: someone")
     assert window.firmware.info_lines[1] == b"Owner: someone".ljust(31)
     assert window.firmware.info_lines[0].startswith(b"\x1a"), "border kept"
     assert window.modified
+
+
+def test_an_empty_info_line_is_saved_blank(app, tmp_path, ask):
+    """#98: an empty field means a blank line, not the image's old one."""
+    window = _open(app, tmp_path)
+    window.info_vars[2].set("")
+    path = window.save_as(tmp_path / "blank.hex")
+    saved = Firmware.from_file(path)
+    assert saved.info_lines[2] == b" " * 31
+    assert saved.info_lines[0].startswith(b"\x1a"), "a line left alone is kept"
+
+
+def test_an_info_line_shown_empty_but_holding_text_is_blanked(app, tmp_path, ask):
+    window = _open(app, tmp_path)
+    window._unshown_lines = []
+    # A field emptied without the change reaching the image (as for a line
+    # never typed in that shows nothing).
+    window.info_vars[1].trace_remove("write", window.info_vars[1].trace_info()[0][1])
+    window.info_vars[1].set("")
+    path = window.save_as(tmp_path / "blank.hex")
+    assert Firmware.from_file(path).info_lines[1] == b" " * 31
+    assert "Info line 2" in ask.call_args.args[2]
+
+
+def test_the_border_can_be_typed_back(app, tmp_path):
+    window = _open(app, tmp_path)
+    window.info_vars[0].set("┌" + "─" * 29 + "┐")
+    assert window.firmware.info_lines[0] == b"\x1a" + b"\x1b" * 29 + b"\x19"
 
 
 def test_a_bad_info_line_is_explained_not_applied(app, tmp_path):

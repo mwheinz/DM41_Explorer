@@ -401,3 +401,18 @@ def test_flash_changes_of_other_firmware():
 
 def test_flash_changes_of_the_same_image():
     assert fw.flash_changes(image(), image()) == ([], True)
+
+
+def test_info_lines_show_and_keep_the_box_border():
+    firmware = image()
+    top = fw.info_line_text(firmware.info_lines[0])
+    assert top == "┌" + "─" * 29 + "┐"
+    firmware.set_info_line(4, "└" + "─" * 29 + "┘")
+    assert firmware.info_lines[3] == b"\x17" + b"\x1b" * 29 + b"\x18"
+    assert fw.info_line_text(b"\x01abc") is None
+
+
+def test_an_empty_info_line_is_blank():
+    firmware = image()
+    firmware.set_info_line(1, "")
+    assert firmware.info_lines[0] == b" " * 31

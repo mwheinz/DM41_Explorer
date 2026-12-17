@@ -68,6 +68,11 @@ SPLASH = 0x1F800
 INFO_LINE_COUNT = 4
 INFO_LINE_LENGTH = 31
 INFO_LINE_STRIDE = INFO_LINE_LENGTH + 1
+# The calculator's box-drawing characters, which stock Info lines 1 and 4
+# use for a border, as the Unicode characters that look like them, so the
+# Firmware window can show and keep the border (#98).
+BOX_CHARACTERS = {0x17: "└", 0x18: "┘", 0x19: "┐", 0x1A: "┌", 0x1B: "─"}
+_BOX_BYTES = {char: code for code, char in BOX_CHARACTERS.items()}
 # Found in every public image (#96). px41cx-utility knows only 0.905's
 # address and otherwise writes at 0xF8C6, which in 0.904 and 0.960 holds
 # other data, so it corrupts those images (#87, 7.5). A version not listed
@@ -465,7 +470,9 @@ class Firmware:
 
     def set_info_line(self, number: int, text: str):
         """Sets Info line `number` (1-4) to `text`, padded with spaces to 31
-        characters as px41cx-utility does."""
+        characters as px41cx-utility does; empty text makes a blank line.
+        The box characters in BOX_CHARACTERS are written as the
+        calculator's."""
         if not 1 <= number <= INFO_LINE_COUNT:
             raise FirmwareError(f"There is no Info line {number}: they are 1-4.")
         address = self.info_address
@@ -479,7 +486,10 @@ class Firmware:
                 f"An Info line is up to {INFO_LINE_LENGTH} plain characters "
                 "(letters, digits, spaces and punctuation)."
             )
-        payload = text.ljust(INFO_LINE_LENGTH).encode("ascii") + b"\x00"
+        payload = (
+            bytes(_BOX_BYTES.get(c, ord(c)) for c in text.ljust(INFO_LINE_LENGTH))
+            + b"\x00"
+        )
         self._put(address + (number - 1) * INFO_LINE_STRIDE, payload)
 
     # -- Date language --
@@ -609,4 +619,12 @@ def flash_changes(installed: Firmware, image: Firmware):
 
 
 def _printable(text: str) -> bool:
-    return all(0x20 <= ord(c) <= 0x7E for c in text)
+    return all(0x20 <= ord(c) <= 0x7E or c in _BOX_BYTES for c in text)
+
+
+def info_line_text(raw: bytes):
+    """An Info line as text, its box characters as BOX_CHARACTERS shows
+    them; None if it holds another byte a text field can't show."""
+    if all(0x20 <= b <= 0x7E or b in BOX_CHARACTERS for b in raw):
+        return "".join(BOX_CHARACTERS.get(b, chr(b)) for b in raw).rstrip()
+    return None
