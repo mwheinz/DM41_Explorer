@@ -133,6 +133,9 @@ def test_rom_files_are_big_endian_words():
         (b"\x00" * 100, "8192 bytes"),
         (b"\x04\x00" + b"\x00" * 8190, "more than 10 bits"),
     ],
+    # Short ids: pytest puts the test's id in an environment variable,
+    # which Windows limits to 32767 characters.
+    ids=["short", "wide-words"],
 )
 def test_rom_files_that_are_not_hp41_roms_are_refused(data, message):
     with pytest.raises(FirmwareError, match=message):
