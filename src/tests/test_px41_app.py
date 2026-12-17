@@ -125,10 +125,18 @@ def test_it_has_no_connect_menu(app):
     assert not hasattr(app, "connection")
 
 
-def test_its_calculator_menu_gets_and_sends_states(app):
+def test_its_calculator_menu_gets_and_sends_states_and_sets_the_clock(app):
     menu = app.calculator_menu.menu
-    labels = [menu.entrycget(i, "label") for i in range(menu.index("end") + 1)]
-    assert labels == ["Get State from PX-41CX...", "Send State to PX-41CX..."]
+    labels = [
+        menu.entrycget(i, "label")
+        for i in range(menu.index("end") + 1)
+        if menu.type(i) == "command"
+    ]
+    assert labels == [
+        "Get State from PX-41CX...",
+        "Send State to PX-41CX...",
+        "Set Clock...",
+    ]
 
 
 def test_its_status_bar_has_no_idle_connection_text(app):

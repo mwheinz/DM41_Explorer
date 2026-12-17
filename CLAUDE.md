@@ -115,6 +115,10 @@ its issue ("Part of #61.", "Fifth step of #61."). Wrap at ~72 columns.
     firmware to a backup folder, writes, and reads back, all in one
     `TransferDialog`. Every UPDI session clears the calculator's memory
     and resets its clock; the user is warned, not made to save it.
+    `clock.py` sets the clock (#99) by LOADing a state holding CLK
+    (`px41/clock.py`), which waits at a PROMPT for R/S at the minute
+    the dialog counts down to: Calculator > Set Clock..., or a flash's
+    last step.
     Must not import `gui.dm41`, or anything in `engine` but
     `engine.px41_link`. `gui/common` must not import `px41`.
     `tests/px41_images.py` builds the synthetic images its tests use.

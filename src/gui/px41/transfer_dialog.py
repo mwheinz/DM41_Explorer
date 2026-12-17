@@ -39,8 +39,8 @@ class TransferDialog(ctk.CTkToplevel):
     `steps` says what to do on the calculator. `primary_text`, if given,
     is a button that starts the work (Send); without one the caller starts
     it at once with run() (Get, which must be listening before DUMP is
-    pressed). `option_text`, if given, is a checkbox, ticked to start with;
-    `option` reads it."""
+    pressed). `option_text`, if given, is a checkbox, ticked to start with unless
+    `option_value` is False; `option` reads it."""
 
     def __init__(
         self,
@@ -51,6 +51,7 @@ class TransferDialog(ctk.CTkToplevel):
         primary_text=None,
         on_primary=None,
         option_text=None,
+        option_value=True,
     ):
         super().__init__(master)
         self.title(title)
@@ -87,7 +88,7 @@ class TransferDialog(ctk.CTkToplevel):
         )
         self._status.pack(padx=20, pady=(0, 8), anchor="w")
 
-        self._option_var = ctk.BooleanVar(value=True)
+        self._option_var = ctk.BooleanVar(value=bool(option_value))
         if option_text:
             ctk.CTkCheckBox(self, text=option_text, variable=self._option_var).pack(
                 padx=20, pady=(4, 8), anchor="w"

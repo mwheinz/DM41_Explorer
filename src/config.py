@@ -410,6 +410,8 @@ class PX41Config(ProjectConfig):
         "mode": DeviceMode.PX41CX.value,
         # Empty: find the calculator by its USB ID (#94).
         "serial_port": "",
+        # Set the clock with a loaded program after a flash (#99).
+        "set_clock_after_flash": True,
     }
 
     @property
@@ -426,3 +428,12 @@ class PX41Config(ProjectConfig):
     @serial_port.setter
     def serial_port(self, value):
         self._prefs["serial_port"] = value or ""
+
+    @property
+    def set_clock_after_flash(self) -> bool:
+        """Whether a flash ends by setting the calculator's clock (#99)."""
+        return bool(self._prefs.get("set_clock_after_flash", True))
+
+    @set_clock_after_flash.setter
+    def set_clock_after_flash(self, value):
+        self._prefs["set_clock_after_flash"] = bool(value)

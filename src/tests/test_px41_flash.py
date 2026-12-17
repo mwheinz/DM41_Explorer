@@ -1,6 +1,7 @@
 """Tests for flashing firmware from PX41_Explorer (gui/px41/flash.py, #98),
 with a fake calculator in place of UPDI. Requires a display (Xvfb in CI)."""
 
+import datetime
 import json
 import time
 from unittest import mock
@@ -92,6 +93,8 @@ def app(_shared_app, calculator, tmp_path, ask):
     flasher.find = lambda explicit: "/dev/fake"
     flasher.backup_root = tmp_path / "backups"
     flasher._sleep = lambda seconds: None
+    # The clock step (#99) has tests of its own below.
+    _shared_app.config_store.set_clock_after_flash = False
     yield _shared_app
     if flasher.dialog is not None and flasher.dialog.winfo_exists():
         flasher.dialog.destroy()
@@ -334,3 +337,63 @@ def test_the_firmware_menu_flashes_a_recovery_image(app, tmp_path, monkeypatch):
     monkeypatch.setattr(app.flash, "start", started)
     app.firmware.flash_recovery(path)
     assert started.call_args.kwargs == {"recovery": True}
+
+
+# -- Setting the clock afterwards (#99) ----------------------------------------
+
+
+class ClockLink:
+    """A PX41Link that only records LOADs."""
+
+    sent = []
+
+    def __init__(self, port, is_cancelled):
+        pass
+
+    def send_load(self, text):
+        ClockLink.sent.append(text)
+
+
+@pytest.fixture
+def clock_step(app, monkeypatch):
+    """The clock step ticked, with a fake link and a computer clock that
+    stays at 21:29:10."""
+    ClockLink.sent = []
+    app.config_store.set_clock_after_flash = True
+    monkeypatch.setattr(app.clock, "link_factory", ClockLink)
+    monkeypatch.setattr(
+        app.clock, "now", lambda: datetime.datetime(2026, 12, 16, 21, 29, 10)
+    )
+    yield app.clock
+    app.clock.dialog = None
+
+
+def test_a_flash_goes_on_to_set_the_clock(app, calculator, clock_step):
+    dialog = app.flash.start(_edited(), "edited.hex")
+    assert dialog.option
+    _press(app, dialog, "Continue")
+    _wait_for(app, lambda: _primary(dialog) == "Send" and not dialog._busy)
+    assert "choose COM, then LOAD" in dialog._steps.cget("text")
+    assert bytes(calculator.flash) == bytes(_edited().data)
+
+    dialog._primary.invoke()
+    _wait_for(app, lambda: clock_step.moment is not None)
+    assert len(ClockLink.sent) == 1
+    assert "R/S AT 21:30" in dialog._steps.cget("text")
+
+    clock_step.now = lambda: datetime.datetime(2026, 12, 16, 21, 30, 5)
+    clock_step.tick()
+    assert _done(dialog)
+    assert str(app.flash.folder) in dialog._status.cget("text")
+
+
+def test_unticking_the_clock_step_is_remembered(app, calculator, clock_step):
+    dialog = app.flash.start(_edited(), "edited.hex")
+    dialog._option_var.set(False)
+    _press(app, dialog, "Continue")
+    _wait_for(app, lambda: _done(dialog))
+    assert "set the time and date" in dialog._steps.cget("text")
+    assert ClockLink.sent == []
+    assert app.config_store.set_clock_after_flash is False
+    saved = json.loads(PX41Config.PREFS_FILE.read_text())
+    assert saved["set_clock_after_flash"] is False

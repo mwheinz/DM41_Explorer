@@ -14,7 +14,9 @@ the calculator. A flash is:
    confirmation, other firmware a second one naming both versions.
 3. Write it (pymcuprog erases, writes) and read it back until a read
    matches, or two agree that it doesn't: then offer the recovery image.
-4. Switch back to RUN; the clock has to be set by hand.
+4. Switch back to RUN. If the user left "Then set the clock" ticked (it
+   is remembered in Preferences), the dialog goes on to set the clock
+   with a loaded program (gui/px41/clock.py, #99).
 
 Each flash gets a folder under `backup_root` holding the recovery image
 and a report of every step, written as it goes, so a flash cut short
@@ -30,6 +32,7 @@ from tkinter import messagebox
 from engine.px41_link import find_port
 from gui.common.dialog_common import ask_yes_no
 from gui.px41.transfer_dialog import TransferDialog
+from config import PreferencesError
 from px41 import Firmware, Updi, UpdiCancelled, UpdiError, flash_changes
 
 logger = logging.getLogger(__name__)
@@ -58,6 +61,13 @@ AFTER_STEPS = (
     "Set the switch back to RUN. The memory was cleared, and the clock reset "
     "to 2021-03-05 01:00: set the time and date on the calculator."
 )
+CLOCK_STEPS = (
+    "Set the switch back to RUN. The memory was cleared, and the clock reset "
+    "to 2021-03-05 01:00.\n\n"
+    "To set the clock: choose COM, then LOAD, on the PX-41CX, then click "
+    "Send. Or click Close and set it on the calculator."
+)
+CLOCK_OPTION = "Then set the calculator's clock"
 
 
 class Flash:
@@ -113,6 +123,8 @@ class Flash:
             READ_STEPS,
             primary_text="Continue",
             on_primary=self._read_installed,
+            option_text=CLOCK_OPTION,
+            option_value=self.app.config_store.set_clock_after_flash,
         )
         dialog.bind("<Destroy>", lambda event: self._on_closed(event, dialog), add="+")
         return dialog
@@ -305,7 +317,27 @@ class Flash:
     # -- 3. Done --------------------------------------------------------------------
 
     def _finish(self, outcome: str):
+        """Ends the flash. Every UPDI session resets the clock, so the
+        clock step follows whatever the outcome, if it's ticked."""
         self._log(f"Done: {outcome}")
-        self.dialog.set_steps(AFTER_STEPS)
-        self.dialog.finish(f"{outcome}\n\nRecovery image and report: {self.folder}")
+        status = f"{outcome}\n\nRecovery image and report: {self.folder}"
         self.app.set_status("Firmware flashed." if self.written else outcome)
+        set_clock = self.dialog.option
+        self._remember_clock_option(set_clock)
+        clock = getattr(self.app, "clock", None)
+        if set_clock and clock is not None:
+            self.dialog.set_status(status)
+            clock.continue_in(self.dialog, CLOCK_STEPS, final_status=status)
+            return
+        self.dialog.set_steps(AFTER_STEPS)
+        self.dialog.finish(status)
+
+    def _remember_clock_option(self, value: bool):
+        config = self.app.config_store
+        if config.set_clock_after_flash == value:
+            return
+        config.set_clock_after_flash = value
+        try:
+            config.save()
+        except PreferencesError as e:
+            logger.warning("Could not remember the clock option: %s", e)

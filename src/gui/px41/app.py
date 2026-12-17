@@ -12,8 +12,9 @@ offers (#94):
 - the Connection tab of Preferences (gui/px41/connection_preferences.py);
 - `firmware` and the Firmware menu (gui/px41/firmware_menu.py, #97): a
   window per firmware image, for choosing its modules and Info lines;
-- `flash` (gui/px41/flash.py, #98): flashing an image, with the memory
-  saved before and loaded back after.
+- `flash` (gui/px41/flash.py, #98): flashing an image;
+- `clock` (gui/px41/clock.py, #99): setting the clock with a loaded
+  program, on its own or after a flash.
 
 The PX-41CX reports no battery level or clock over the link, so the status
 bar has nothing of its own.
@@ -25,6 +26,7 @@ from config import PX41Config
 from gui.common import main_window
 from gui.common.main_window import MainWindow
 from gui.px41.calculator_menu import CalculatorMenu
+from gui.px41.clock import SetClock
 from gui.px41.connection_preferences import ConnectionPreferencesPage
 from gui.px41.firmware_menu import FirmwareMenu, FirmwareWindows
 from gui.px41.flash import Flash
@@ -44,10 +46,13 @@ class PX41ExplorerApp(MainWindow):
     def _create_device_parts(self):
         self.transfer = Transfer(self)
         self.flash = Flash(self)
+        self.clock = SetClock(self)
         self.firmware = FirmwareWindows(self)
 
     def add_device_menus(self, menubar, accelerator: str):
-        self.calculator_menu = CalculatorMenu(menubar, self.transfer, accelerator)
+        self.calculator_menu = CalculatorMenu(
+            menubar, self.transfer, accelerator, clock=self.clock
+        )
         self.firmware_menu = FirmwareMenu(menubar, self.firmware)
 
     def on_close(self):
