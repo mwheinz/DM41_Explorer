@@ -84,32 +84,48 @@ class Flash:
 
     # -- Starting -----------------------------------------------------------------
 
-    def start(self, image: Firmware, name: str, *, recovery=False):
+    def start(self, image: Firmware, name: str, *, recovery=False, parent=None):
         """Flashes `image` (called `name` in what the user reads). A
         `recovery` image is one the user chose to put back, so it isn't
-        compared with the installed firmware as an edit."""
+        compared with the installed firmware as an edit. `parent` is the
+        window the flash started from (a Firmware window, or the main
+        window): the dialog stays over it, and it comes back to the front
+        when the dialog closes, rather than the main window (#98)."""
+        parent = parent or self.app
         problems = image.problems()
         if problems:
             message = f"{name} looks damaged, so it isn't flashed:\n\n" + "\n".join(
                 problems
             )
             logger.error(message)
-            messagebox.showerror("Not Flashed", message)
+            messagebox.showerror("Not Flashed", message, parent=parent)
             return None
-        if not ask_yes_no(self.app, TITLE, f"Flash {name} to the PX-41CX?\n\n{INTRO}"):
+        if not ask_yes_no(parent, TITLE, f"Flash {name} to the PX-41CX?\n\n{INTRO}"):
             return None
         self.image, self.name, self.recovery = image, name, recovery
         self.written = False
         self.folder = self._new_folder()
         self._log(f"Flash of {name} (firmware {image.version}) started.")
-        self.dialog = TransferDialog(
-            self.app,
+        self.parent = parent
+        dialog = self.dialog = TransferDialog(
+            parent,
             TITLE,
             READ_STEPS,
             primary_text="Continue",
             on_primary=self._read_installed,
         )
-        return self.dialog
+        dialog.bind("<Destroy>", lambda event: self._on_closed(event, dialog), add="+")
+        return dialog
+
+    def _on_closed(self, event, dialog):
+        """Brings the window the flash started from back to the front:
+        closing a dialog otherwise raises the main window over it."""
+        if event.widget is not dialog:
+            return  # a child widget's <Destroy>
+        parent = self.parent
+        if parent.winfo_exists():
+            parent.after_idle(lambda: parent.winfo_exists() and parent.lift())
+            parent.after_idle(lambda: parent.winfo_exists() and parent.focus_force())
 
     def _new_folder(self) -> Path:
         stamp = datetime.datetime.now().strftime("%Y-%m-%d_%H%M%S")

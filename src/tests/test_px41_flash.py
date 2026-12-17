@@ -280,6 +280,22 @@ def test_a_damaged_image_is_not_flashed(app, calculator, monkeypatch):
 # -- Where flashing starts --------------------------------------------------------
 
 
+def test_the_firmware_window_comes_back_to_the_front(app, tmp_path, monkeypatch):
+    """#98: closing the flash dialog raised the main window over the
+    Firmware window the flash started from."""
+    path = tmp_path / "edited.hex"
+    _edited().save(path)
+    window = app.firmware.open(path)
+    dialog = app.flash.start(_edited(), "edited.hex", parent=window)
+    assert dialog.master is window
+    lifted = mock.Mock()
+    monkeypatch.setattr(window, "lift", lifted)
+    monkeypatch.setattr(window, "focus_force", lambda: None)
+    dialog.destroy()
+    app.update()
+    lifted.assert_called()
+
+
 def test_the_firmware_window_flashes_the_saved_image(app, tmp_path, monkeypatch):
     path = tmp_path / "edited.hex"
     _edited().save(path)
@@ -289,6 +305,7 @@ def test_the_firmware_window_flashes_the_saved_image(app, tmp_path, monkeypatch)
     window.flash()
     started.assert_called_once()
     assert started.call_args.args[1] == "edited.hex"
+    assert started.call_args.kwargs == {"parent": window}
 
 
 def test_unsaved_changes_are_saved_before_flashing(app, tmp_path, monkeypatch):

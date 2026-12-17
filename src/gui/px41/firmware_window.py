@@ -22,6 +22,7 @@ read-back) opens read-only.
 """
 
 import logging
+import re
 import platform
 from pathlib import Path
 from tkinter import filedialog, messagebox
@@ -48,13 +49,34 @@ from px41 import (
     load_rom_file,
     rom_file_bytes,
 )
-from px41.firmware import INFO_LINE_LENGTH, USER_SLOTS
+from px41.firmware import INFO_LINE_LENGTH, MODULE_PAGES, USER_SLOTS
 
 logger = logging.getLogger(__name__)
 
 WINDOW_WIDTH = 820
 HEX_TYPES = [("Firmware images", "*.hex"), ("All files", "*.*")]
 ROM_TYPES = [("ROM images", "*.rom *.ROM"), ("All files", "*.*")]
+# For saving: one pattern per type, as Save As in state_files.py (#94).
+ROM_SAVE_TYPES = [("ROM image", "*.rom"), ("All files", "*.*")]
+
+
+def _ask_save_path(window, *, title, stem, extension, filetypes):
+    """asksaveasfilename() for a file named `stem` + `extension`. The name
+    is offered without its extension: Tk 9's macOS panel added the
+    extension again to one that had it, saving "x.hex.hex" (#98). A doubled
+    extension that still comes back is undone."""
+    path = filedialog.asksaveasfilename(
+        parent=window,
+        title=title,
+        defaultextension=extension,
+        initialfile=stem,
+        filetypes=filetypes,
+    )
+    if path and path.lower().endswith(extension * 2):
+        path = path[: -len(extension)]
+    return path
+
+
 _TREE_STYLE = "Firmware.Treeview"
 _TREE_COLUMNS = [
     ("slot", "Slot", 50, False),
@@ -85,6 +107,29 @@ def module_title(slot, libraries) -> str:
             ):
                 return f"{library.title} (XROM {slot.xrom:02d})"
     return f"XROM {slot.xrom:02d}, {slot.function_count} functions, no library"
+
+
+def _first_free_page(slots) -> int:
+    """The first module page (8-F) none of `slots` uses, or 8 when every
+    one is taken: the user then picks the page to share, with its clash
+    shown (#98)."""
+    used = {s.page for s in slots}
+    return next((p for p in MODULE_PAGES if p not in used), MODULE_PAGES[0])
+
+
+def _first_free_group(slots) -> int:
+    """The lowest module group, from 1, that none of `slots` uses: a group
+    freed by emptying a module is used again (#98)."""
+    used = {s.module_group for s in slots}
+    return next(n for n in range(1, 256) if n not in used)
+
+
+def _module_key(name: str) -> str:
+    """A ROM file's or slot's name without a page suffix ("-1", "_2", "L",
+    "U"), cut to a slot name's 6 characters: the same for every page of a
+    module loaded from files named alike."""
+    base = re.sub(r"[-_ ]?(\d+|[LUlu])$", "", name.strip())
+    return base[:6].lower()
 
 
 class FirmwareWindow(ctk.CTkToplevel):
@@ -129,6 +174,7 @@ class FirmwareWindow(ctk.CTkToplevel):
         self._build_slots()
         self._build_settings()
         self._build_bottom()
+        self._keep_the_bottom_whole()
 
         self.protocol("WM_DELETE_WINDOW", self.close)
         self.render()
@@ -140,7 +186,7 @@ class FirmwareWindow(ctk.CTkToplevel):
         ctk.CTkLabel(self, text="ROM Slots", font=font_for("title")).pack(
             padx=16, pady=(12, 4), anchor="w"
         )
-        frame = ctk.CTkFrame(self, fg_color="transparent")
+        frame = self._tree_frame = ctk.CTkFrame(self, fg_color="transparent")
         frame.pack(padx=16, fill="both", expand=True)
         stripe = style_treeview(_TREE_STYLE)
         self.tree, _ = build_tree_with_scrollbar(
@@ -156,6 +202,10 @@ class FirmwareWindow(ctk.CTkToplevel):
             buttons, text="Replace from .ROM File...", command=self.replace_slot
         )
         self.replace_button.pack(side="left")
+        self.edit_button = ctk.CTkButton(
+            buttons, text="Edit Placement...", command=self.edit_slot
+        )
+        self.edit_button.pack(side="left", padx=(8, 0))
         self.empty_button = ctk.CTkButton(
             buttons, text="Empty Module", command=self.empty_module
         )
@@ -227,6 +277,16 @@ class FirmwareWindow(ctk.CTkToplevel):
         ctk.CTkButton(row, text="Close", command=self.close).pack(
             side="right", padx=(0, 8)
         )
+
+    def _keep_the_bottom_whole(self):
+        """Packs everything below the slot list from the bottom up, ahead
+        of the list, so when the window is short of room (a long list of
+        clashes) the list gives way, not the buttons under it (#98). Tk's
+        packer squeezes whatever is packed last."""
+        slaves = self.pack_slaves()
+        below = slaves[slaves.index(self._tree_frame) + 1 :]
+        for widget in reversed(below):
+            widget.pack_configure(side="bottom", before=self._tree_frame)
 
     # -- Showing ----------------------------------------------------------------
 
@@ -344,6 +404,9 @@ class FirmwareWindow(ctk.CTkToplevel):
         self.empty_button.configure(
             state="normal" if editable and filled else "disabled"
         )
+        self.edit_button.configure(
+            state="normal" if editable and filled else "disabled"
+        )
         self.export_button.configure(state="normal" if filled else "disabled")
 
     # -- Changing -----------------------------------------------------------------
@@ -375,17 +438,15 @@ class FirmwareWindow(ctk.CTkToplevel):
             return None
         stem = Path(rom_path).stem
         if slot.empty:
-            used = [s.module_group for s in self.group_members_all()]
-            initial = {
-                "page": 0x6,
-                "bank": 1,
-                "bank_group": 0,
-                "module_group": max(used, default=0) + 1,
-                "name": stem[:6],
-            }
+            initial = self._new_slot_values(slot, words, stem)
         else:
+            # A module left on page 6 or 7 by an older edit moves to a
+            # module page (#98).
+            others = [s for s in self.group_members_all() if s.index != slot.index]
             initial = {
-                "page": slot.page,
+                "page": slot.page
+                if slot.page in MODULE_PAGES
+                else _first_free_page(others),
                 "bank": slot.bank,
                 "bank_group": slot.bank_group,
                 "module_group": slot.module_group,
@@ -404,6 +465,75 @@ class FirmwareWindow(ctk.CTkToplevel):
             )
 
         dialog = SlotDialog(self, slot, about, initial, self.group_members, apply)
+        self.wait_window(dialog)
+        self._changed()
+        return dialog.values
+
+    def _new_slot_values(self, slot, words, stem):
+        """Starting values for a ROM going into an empty slot. The other
+        page of a module already loaded (#98) joins its module group, on
+        the page after it: one whose file name differs only by a page
+        suffix (navigation-1, navigation-2), or a page with no functions
+        and the same XROM number (an upper page). Otherwise the lowest free
+        group."""
+        others = [s for s in self.group_members_all() if s.index != slot.index]
+        key = _module_key(stem)
+        partner = next(
+            (
+                s
+                for s in reversed(others)
+                if _module_key(s.name) == key
+                or (words[1] == 0 and s.xrom == words[0] and s.xrom)
+            ),
+            None,
+        )
+        if partner is not None:
+            pages = [s.page for s in others if s.module_group == partner.module_group]
+            return {
+                "page": min(max(pages) + 1, MODULE_PAGES[-1]),
+                "bank": 1,
+                "bank_group": partner.bank_group,
+                "module_group": partner.module_group,
+                "name": stem[:6],
+            }
+        return {
+            "page": _first_free_page(others),
+            "bank": 1,
+            "bank_group": 0,
+            "module_group": _first_free_group(others),
+            "name": stem[:6],
+        }
+
+    def edit_slot(self):
+        """Edit Placement... (#98): changes a filled slot's page, bank, bank
+        group, module group or name, keeping its ROM, so a module can be
+        moved without loading its ROM file again."""
+        slot = self._selected_slot()
+        if slot is None or slot.empty or slot.index not in USER_SLOTS or self.read_only:
+            return None
+        words = self.firmware.rom_words(slot.index)
+        others = [s for s in self.group_members_all() if s.index != slot.index]
+        initial = {
+            "page": slot.page
+            if slot.page in MODULE_PAGES
+            else _first_free_page(others),
+            "bank": slot.bank,
+            "bank_group": slot.bank_group,
+            "module_group": slot.module_group,
+            "name": slot.name,
+        }
+        about = (
+            f"Slot {slot.index} ({slot.name.rstrip()}): XROM {words[0]:02d}, "
+            f"{words[1]} functions. Its ROM stays; only where it goes changes."
+        )
+
+        def apply(values):
+            self.firmware.set_slot(slot.index, words, **values)
+            logger.info("Firmware slot %d moved: %s", slot.index, values)
+
+        dialog = SlotDialog(
+            self, slot, about, initial, self.group_members, apply, action="Move"
+        )
         self.wait_window(dialog)
         self._changed()
         return dialog.values
@@ -437,12 +567,12 @@ class FirmwareWindow(ctk.CTkToplevel):
         slot = self._selected_slot()
         if slot is None or slot.empty or slot.index not in USER_SLOTS:
             return None
-        path = path or filedialog.asksaveasfilename(
-            parent=self,
+        path = path or _ask_save_path(
+            self,
             title="Export ROM Image",
-            defaultextension=".rom",
-            initialfile=f"{slot.name.strip() or 'slot'}.rom",
-            filetypes=ROM_TYPES,
+            stem=slot.name.strip() or "slot",
+            extension=".rom",
+            filetypes=ROM_SAVE_TYPES,
         )
         if not path:
             return None
@@ -531,11 +661,11 @@ class FirmwareWindow(ctk.CTkToplevel):
             logger.error(message)
             messagebox.showerror("Not Saved", message, parent=self)
             return None
-        path = path or filedialog.asksaveasfilename(
-            parent=self,
+        path = path or _ask_save_path(
+            self,
             title="Save Firmware Image As",
-            defaultextension=".hex",
-            initialfile=f"{self.source_path.stem}-custom.hex",
+            stem=f"{self.source_path.stem}-custom",
+            extension=".hex",
             filetypes=HEX_TYPES,
         )
         if not path:
@@ -580,7 +710,7 @@ class FirmwareWindow(ctk.CTkToplevel):
             logger.error("Firmware not flashed: %s has unsaved changes", self.path)
             messagebox.showerror("Save First", message, parent=self)
             return None
-        return self._on_flash(self.firmware, self.path.name)
+        return self._on_flash(self.firmware, self.path.name, parent=self)
 
     def close(self):
         """Closes the window, asking first if it has unsaved changes.

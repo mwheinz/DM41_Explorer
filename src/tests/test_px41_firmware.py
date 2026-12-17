@@ -416,3 +416,11 @@ def test_an_empty_info_line_is_blank():
     firmware = image()
     firmware.set_info_line(1, "")
     assert firmware.info_lines[0] == b" " * 31
+
+
+@pytest.mark.parametrize("page", [4, 6, 7])
+def test_modules_go_only_on_pages_8_to_f(page):
+    """#98: the HP-41 keeps pages 4, 6 and 7 for its own peripherals."""
+    firmware = image()
+    with pytest.raises(FirmwareError, match="pages 8-F"):
+        firmware.set_slot(13, rom(30, 5), page=page, module_group=20, name="Test")

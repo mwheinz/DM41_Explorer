@@ -20,13 +20,13 @@ import customtkinter as ctk
 from gui.common.contrast import SECONDARY_TEXT, WARNING_TEXT
 from gui.common.dialog_common import build_dialog_button_row, fit_dialog, scaled
 from px41 import FirmwareError
-from px41.firmware import NAME_LENGTH, SYSTEM_PAGES
+from px41.firmware import MODULE_PAGES, NAME_LENGTH
 
 logger = logging.getLogger(__name__)
 
 DIALOG_WIDTH = 460
 # Pages a user module can use: 4 and 6-F.
-PAGES = [f"{p:X}" for p in range(0x10) if p not in SYSTEM_PAGES]
+PAGES = [f"{p:X}" for p in MODULE_PAGES]
 BANKS = ["1", "2", "3", "4"]
 
 
@@ -35,15 +35,19 @@ class SlotDialog(ctk.CTkToplevel):
     `slot` (a px41.Slot). `initial` holds the starting values (page, bank,
     bank_group, module_group, name); `group_members(module_group)` names
     the other slots in a module group; `apply(values)` makes the change.
-    `values` is the dict apply() was given, once it succeeded."""
+    `values` is the dict apply() was given, once it succeeded. `action`
+    names what the dialog does: "Replace" (a new ROM) or "Move" (Edit
+    Placement, #98)."""
 
-    def __init__(self, master, slot, about, initial, group_members, apply):
+    def __init__(
+        self, master, slot, about, initial, group_members, apply, action="Replace"
+    ):
         super().__init__(master)
         self.values = None
         self._slot = slot
         self._group_members = group_members
         self._apply = apply
-        self.title(f"Replace Slot {slot.index}")
+        self.title(f"{action} Slot {slot.index}")
         self.resizable(False, False)
         self.transient(master)
         if platform.system() == "Darwin" and hasattr(master, "_menubar"):
@@ -96,7 +100,7 @@ class SlotDialog(ctk.CTkToplevel):
 
         build_dialog_button_row(
             self,
-            primary_text="Replace",
+            primary_text=action,
             on_primary=self._on_replace,
             on_cancel=self.destroy,
             pack_kwargs={"padx": 20, "pady": (12, 20), "fill": "x"},

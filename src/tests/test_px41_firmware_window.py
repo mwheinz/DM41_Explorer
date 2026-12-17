@@ -4,6 +4,7 @@ real ones are copyrighted). Requires a display (Xvfb in CI).
 """
 
 import json
+from pathlib import Path
 from unittest import mock
 
 import pytest
@@ -96,6 +97,18 @@ def test_an_image_opens_in_a_window(app, tmp_path):
     assert not window.read_only
 
 
+def test_the_slot_list_gives_way_before_the_buttons(app, tmp_path):
+    """#98: a long list of clashes squeezed the buttons at the bottom off
+    the window. Tk's packer squeezes what is packed last, so the slot list
+    is packed last, with everything under it packed from the bottom."""
+    window = _open(app, tmp_path)
+    slaves = window.pack_slaves()
+    assert slaves[-1] is window._tree_frame
+    assert window.save_button.master in slaves
+    assert window.save_button.master.pack_info()["side"] == "bottom"
+    assert window.clashes.pack_info()["side"] == "bottom"
+
+
 def test_opening_an_image_twice_raises_its_window(app, tmp_path):
     window = _open(app, tmp_path)
     assert app.firmware.open(tmp_path / "stock.hex") is window
@@ -184,10 +197,137 @@ def test_replace_a_slot_from_a_rom_file(app, tmp_path, monkeypatch):
 
     assert seen["about"].startswith("Financ.rom: XROM 04, 35 functions.")
     assert seen["initial"]["name"] == "Financ"
-    assert seen["initial"]["module_group"] == 9, "a group of its own"
+    # The stock groups are 1, 2, 5, 7 and 8: the lowest free one.
+    assert seen["initial"]["module_group"] == 3, "a group of its own"
     assert window.firmware.rom_words(10) == words
     assert _row(window, 10)[1] == "C"
     assert window.modified and window.title().endswith(" * - Firmware")
+
+
+def _replace(window, monkeypatch, index, rom_path, page=None):
+    """Replace on slot `index` from `rom_path`, accepting the dialog's
+    starting values (with `page`, if given). Returns those values."""
+    seen = {}
+
+    def fake_dialog(master, slot, about, initial, group_members, apply):
+        seen.update(initial)
+        apply({**initial, **({"page": page} if page is not None else {})})
+        return mock.Mock(values=initial)
+
+    monkeypatch.setattr(firmware_window, "SlotDialog", fake_dialog)
+    monkeypatch.setattr(window, "wait_window", lambda dialog: None)
+    _select(window, index)
+    window.replace_slot(rom_path)
+    return seen
+
+
+def test_the_other_page_of_a_module_joins_its_group(app, tmp_path, monkeypatch):
+    """#98: the second page of a two-page module started a group of its
+    own, so the calculator didn't plug the pages in together."""
+    window = _open(app, tmp_path)
+    lower, upper = tmp_path / "navigation-1.rom", tmp_path / "navigation-2.rom"
+    lower.write_bytes(rom_file_bytes(rom(14, 62, seed=1)))
+    upper.write_bytes(rom_file_bytes(rom(30, 5, seed=2)))
+    first = _replace(window, monkeypatch, 10, lower, page=0xC)
+    assert first["module_group"] == 3, "a new module: a group of its own"
+    second = _replace(window, monkeypatch, 11, upper)
+    assert second["module_group"] == 3, "named alike: the same module"
+    assert second["page"] == 0xD, "the page after the first"
+
+
+def test_an_upper_page_with_no_functions_joins_its_group(app, tmp_path, monkeypatch):
+    window = _open(app, tmp_path)
+    lower, upper = tmp_path / "NavL.rom", tmp_path / "Other.rom"
+    lower.write_bytes(rom_file_bytes(rom(14, 62, seed=1)))
+    upper.write_bytes(rom_file_bytes(rom(14, 0, seed=2)))
+    _replace(window, monkeypatch, 10, lower, page=0xC)
+    second = _replace(window, monkeypatch, 11, upper)
+    assert (second["module_group"], second["page"]) == (3, 0xD)
+
+
+def test_an_unrelated_module_gets_a_group_of_its_own(app, tmp_path, monkeypatch):
+    window = _open(app, tmp_path)
+    first, other = tmp_path / "ppc-1.rom", tmp_path / "41z-1.rom"
+    first.write_bytes(rom_file_bytes(rom(10, 64, seed=1)))
+    other.write_bytes(rom_file_bytes(rom(1, 64, seed=2)))
+    _replace(window, monkeypatch, 10, first, page=0xC)
+    second = _replace(window, monkeypatch, 11, other)
+    # Pages C, E and F are free in the stock layout; C went to the first.
+    assert second["module_group"] == 4 and second["page"] == 0xE
+
+
+def test_save_dialogs_never_double_the_extension(app, tmp_path, monkeypatch, ask):
+    """#98: Tk 9's macOS panel saved "PPCL R.rom.rom" and "x.hex.hex" when
+    the name offered already had its extension."""
+    window = _open(app, tmp_path)
+    asked = []
+
+    def fake_save(**options):
+        asked.append(options)
+        name = options["initialfile"] + options["defaultextension"] * 2
+        return str(tmp_path / name)
+
+    monkeypatch.setattr(firmware_window.filedialog, "asksaveasfilename", fake_save)
+    _select(window, 9)
+    exported = window.export_slot()
+    assert asked[0]["initialfile"] == "Math1D", "offered without .rom"
+    assert asked[0]["filetypes"][0] == ("ROM image", "*.rom")
+    assert Path(exported).name == "Math1D.rom"
+    window.info_vars[1].set("Owner: someone")
+    saved = window.save_as()
+    assert asked[1]["initialfile"] == "stock-custom"
+    assert Path(saved).name == "stock-custom.hex"
+
+
+def test_an_emptied_module_group_is_used_again(app, tmp_path, monkeypatch, ask):
+    """#98: replacing Advantage (group 1) gave the new module group 9,
+    leaving group 1 unused."""
+    window = _open(app, tmp_path)
+    _select(window, 6)
+    window.empty_module()
+    aviation = tmp_path / "AVIATION.rom"
+    aviation.write_bytes(rom_file_bytes(rom(19, 22, seed=3)))
+    seen = _replace(window, monkeypatch, 6, aviation, page=0x8)
+    assert seen["module_group"] == 1
+
+
+def test_the_slot_dialog_offers_only_module_pages(app):
+    """#98: PPC on pages 6 and 7 hung CAT 2; modules go on 8-F."""
+    from gui.px41.firmware_slot_dialog import PAGES
+
+    assert PAGES == ["8", "9", "A", "B", "C", "D", "E", "F"]
+
+
+def test_edit_placement_keeps_the_rom(app, tmp_path, monkeypatch):
+    """#98: a slot's page, bank and groups can change without loading its
+    ROM again."""
+    window = _open(app, tmp_path)
+    words = window.firmware.rom_words(9)
+    seen = {}
+
+    def fake_dialog(master, slot, about, initial, group_members, apply, action):
+        seen.update(initial=initial, about=about, action=action)
+        apply({**initial, "page": 0xC})
+        return mock.Mock(values=initial)
+
+    monkeypatch.setattr(firmware_window, "SlotDialog", fake_dialog)
+    monkeypatch.setattr(window, "wait_window", lambda dialog: None)
+    _select(window, 9)
+    assert window.edit_button.cget("state") == "normal"
+    window.edit_slot()
+    assert seen["initial"]["page"] == 0xA and seen["initial"]["module_group"] == 2
+    assert "Its ROM stays" in seen["about"] and seen["action"] == "Move"
+    assert window.firmware.slot(9).page == 0xC
+    assert window.firmware.rom_words(9) == words
+    assert window.modified
+
+
+def test_edit_placement_needs_a_filled_user_slot(app, tmp_path):
+    window = _open(app, tmp_path)
+    _select(window, 10)  # empty
+    assert window.edit_button.cget("state") == "disabled"
+    _select(window, 0)  # the HP-41CX's own
+    assert window.edit_button.cget("state") == "disabled"
 
 
 def test_a_bad_rom_file_is_refused(app, tmp_path):

@@ -48,6 +48,10 @@ SYSTEM_SLOTS = range(0, 6)
 USER_SLOTS = range(6, 18)
 # Pages the HP-41CX's own ROMs use: a user module may not go there.
 SYSTEM_PAGES = (0, 1, 2, 3, 5)
+# Where a module may go: the HP-41's plug-in ports. Page 4 is for service
+# ROMs, 6 the printer and 7 HP-IL; the PPC ROM on pages 6 and 7 hung CAT 2
+# (#98).
+MODULE_PAGES = tuple(range(0x8, 0x10))
 # (page, bank) of system slots 0-5 in every release (XNUT0-2, CXFUN0,
 # TIMER, CXFUN1).
 SYSTEM_LAYOUT = ((0, 1), (1, 1), (2, 1), (3, 1), (5, 1), (5, 2))
@@ -376,6 +380,11 @@ class Firmware:
         if page in SYSTEM_PAGES:
             raise FirmwareError(
                 f"Page {page:X} holds the HP-41CX's own ROMs; a module can't go there."
+            )
+        if page not in MODULE_PAGES:
+            raise FirmwareError(
+                f"Page {page:X} is kept for the HP-41's own peripherals (4 "
+                "service, 6 printer, 7 HP-IL); a module goes on pages 8-F."
             )
         if not 1 <= bank <= 4:
             raise FirmwareError(f"There is no bank {bank}: banks are 1-4.")
