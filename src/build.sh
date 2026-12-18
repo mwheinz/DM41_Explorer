@@ -29,11 +29,14 @@ pyinstaller dm41explorer.spec
 
 # The README and license go next to the app, with what the README links
 # to: its screenshots, and the XROM library guide (which links to the
-# trigraph reference). Their relative links are kept as they are in the
-# repository, so they work from the build output too.
+# trigraph reference). The README is README_DM41.md with README_common.md
+# put in (#104). Its relative links are kept as they are in the
+# repository, so they work from the build output too. `python` is the
+# build's venv (or CI's setup-python); Windows has no `python3`.
 copy_docs() {
     local dest="$1"
-    cp ../README.md ../LICENSE "$dest/"
+    python ../tools/assemble_readme.py ../README_DM41.md "$dest/README.md"
+    cp ../LICENSE "$dest/"
     mkdir -p "$dest/resources/screenshots" "$dest/docs"
     cp ../resources/screenshots/*.png "$dest/resources/screenshots/"
     cp ../docs/xrom_libraries.md ../docs/trigraphs.md "$dest/docs/"

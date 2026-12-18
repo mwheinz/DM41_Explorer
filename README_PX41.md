@@ -11,7 +11,7 @@ editing calculator memory, plus the PX-41CX's own USB link and firmware.
 
 - **Edits PX-41CX memory dumps** (`.px41`): flags, programs, key assignments,
   alarms, data registers, extended memory files and the hex view, as in
-  DM41_Explorer. The [main README](README.md#the-tabs) describes each tab.
+  DM41_Explorer. [The Tabs](README_common.md#the-tabs) describes each one.
 - **Gets and sends the calculator's state** over USB, with the calculator's
   own COM → DUMP and COM → LOAD.
 - **Sets the calculator's clock** from the computer's, to the second.
@@ -194,13 +194,29 @@ pymcuprog write -t uart -u /dev/cu.wchusbserial210 -d avr128da32 -f installed.he
 Use `avr128da28` on a board with the 28-pin chip. Then set the switch to RUN
 and set the clock.
 
-## Preferences
+<!-- include README_common.md -->
+The main window's tabs, menus, keyboard shortcuts and preferences are the same
+in DM41_Explorer and PX41_Explorer, and are described in
+[README_common.md](README_common.md).
+<!-- end include -->
+
+## PX41_Explorer's menus and preferences
+
+### Calculator menu shortcuts
+
+| Action | Windows / Linux | macOS |
+| --- | --- | --- |
+| Get State from PX-41CX... | Ctrl+G | Cmd+G |
+| Send State to PX-41CX... | Ctrl+U | Cmd+U |
+
+The shortcuts every app shares are in [Keyboard
+Shortcuts](README_common.md#keyboard-shortcuts).
+
+### Preferences → Connection
 
 PX41_Explorer keeps its own preferences, recent files and XROM libraries in
-`.px41_explorer.json` in your home folder, apart from DM41_Explorer's. The
-General, Appearance and Fonts tabs work as in
-[DM41_Explorer](README.md#preferences); the Connection tab holds the
-[serial port](#the-serial-port).
+`.px41_explorer.json` in your home folder, apart from DM41_Explorer's. Its
+Connection tab holds the [serial port](#the-serial-port).
 
 ## Running from source
 
@@ -221,8 +237,13 @@ install python3-tk` on Debian/Ubuntu).
 
 - [Pierre Houbert's PX-41CX page](http://www.phweb.me/clones/px41cx/index.php)
   has the calculator's manuals.
-- Issue [#87](https://github.com/mwheinz/DM41_Explorer/issues/87) records how
-  the PX-41CX's USB link and firmware were worked out.
+- [HP41.org](https://www.hp41.org) is a large archive of HP-41 software,
+  manuals and articles.
+- [The Museum of HP Calculators](https://www.hpmuseum.org) has the history of
+  the HP-41 and its peripherals, and a forum where HP-41 users and clone makers
+  meet.
+- [hp41uc](https://sourceforge.net/projects/hp41uc/) converts HP-41 programs
+  between text, RAW and other formats, and lists XROM modules.
 
 ## License
 
