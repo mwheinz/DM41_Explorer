@@ -90,9 +90,18 @@ in again:
 sudo usermod -aG dialout $USER
 ```
 
-**Windows.** Not checked yet. Windows Update usually installs a CH340 driver
-by itself; if no COM port appears, install WCH's CH341SER driver from WCH's
-website.
+**Windows.** Windows may not have a driver for this chip, even from Windows
+Update: the calculator then shows in Device Manager as "USB Serial" with a
+warning (code 28), and no COM port appears. Install WCH's driver:
+
+1. Download `CH341SER.EXE` from
+   <https://www.wch-ic.com/downloads/CH341SER_EXE.html>. The one installer
+   covers x64 and ARM64 Windows.
+2. Run it and click **INSTALL**.
+
+The calculator then appears under Ports (COM & LPT) as "USB-SERIAL CH340K
+(COM3)" or similar. The COM number varies; Automatic finds the calculator
+whatever it is.
 
 ## Firmware
 
