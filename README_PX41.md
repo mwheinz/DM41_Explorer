@@ -1,0 +1,230 @@
+# PX41_Explorer
+
+A Windows, macOS, and Linux desktop GUI for the PX-41CX, Paxer Labs' HP-41CX
+clone. It is DM41_Explorer's sister app: the same tabs for exploring and
+editing calculator memory, plus the PX-41CX's own USB link and firmware.
+
+> **Still in development.** PX41_Explorer runs only from source for now (see
+> [Running from source](#running-from-source)); there is no release build yet.
+
+## What it does
+
+- **Edits PX-41CX memory dumps** (`.px41`): flags, programs, key assignments,
+  alarms, data registers, extended memory files and the hex view, as in
+  DM41_Explorer. The [main README](README.md#the-tabs) describes each tab.
+- **Gets and sends the calculator's state** over USB, with the calculator's
+  own COM → DUMP and COM → LOAD.
+- **Sets the calculator's clock** from the computer's, to the second.
+- **Edits firmware images:** which modules are installed and where, the Info
+  lines and the date language.
+- **Flashes firmware** to the calculator, keeping a backup of the firmware it
+  replaces.
+
+## Connecting a PX-41CX
+
+Plug the calculator into the computer with a USB cable. Everything
+PX41_Explorer does over USB is started from the **Calculator** or
+**Firmware** menu, and each dialog tells you what to do on the calculator and
+when.
+
+### The RUN/FLASH switch
+
+The switch on the calculator chooses what its USB port talks to:
+
+- **RUN** for everything except flashing: Get State, Send State and Set Clock.
+- **FLASH** only while flashing firmware. The flash dialog says when to move
+  the switch each way.
+
+Moving the switch on its own doesn't change the calculator's memory. Its USB
+port drops out for a moment when you move it, and PX41_Explorer waits for it
+to come back.
+
+### Getting and sending the state
+
+- **Calculator → Get State from PX-41CX...**: with the switch on RUN, choose
+  COM, then DUMP, on the calculator. The state opens in a new, unsaved buffer;
+  save it with File → Save State As....
+- **Calculator → Send State to PX-41CX...**: choose COM, then LOAD, on the
+  calculator, then click Send. Tick *Check the load afterwards with a DUMP* to
+  have the app compare what the calculator loaded with what it sent. Don't
+  cancel LOAD on the calculator once it has started: that clears its memory
+  (MEMORY LOST).
+- **Calculator → Set Clock...** loads a small program with COM → LOAD that sets
+  the date, and sets the time when you press R/S at the moment the dialog
+  counts down to. **Loading it replaces all of the calculator's memory**, so
+  use Get State first if you want it back, and Send State afterwards.
+
+### The serial port
+
+Preferences → Connection → **PX-41CX serial port**. Leave it on
+**Automatic**: PX41_Explorer then finds the calculator by its USB ID
+(`1A86:7522`). Choose a port by hand only if that fails; **Rescan Ports**
+refreshes the list after you plug the calculator in.
+
+### The USB driver
+
+The calculator's USB-serial chip is a WCH CH340 variant, USB ID `1A86:7522`.
+If no port appears when it's plugged in, the computer is missing its driver.
+
+**macOS.** macOS's built-in driver doesn't cover this chip, so install WCH's:
+
+1. Download WCH's CH34x driver from
+   <https://github.com/WCHSoftGroup/ch34xser_macos> (`CH34xVCPDriver.dmg` on
+   Apple Silicon). Drag the app to Applications, open it and click
+   **Install**.
+2. Approve it in System Settings → General → Login Items & Extensions →
+   Driver Extensions.
+3. Unplug the calculator and plug it in again.
+
+The port then appears as `/dev/cu.wchusbserial…`. A running virtual machine
+(UTM, for example) can take the calculator for itself when it's plugged in,
+and then no port appears on the Mac: shut the VM down, or turn off its USB
+auto-connect, first.
+
+**Linux.** The kernel's `ch341` driver supports this chip, and the port
+appears as `/dev/ttyUSB0` or similar. If PX41_Explorer can't open it, add
+yourself to the `dialout` group (or your distribution's equivalent) and log
+in again:
+
+```sh
+sudo usermod -aG dialout $USER
+```
+
+**Windows.** Not checked yet. Windows Update usually installs a CH340 driver
+by itself; if no COM port appears, install WCH's CH341SER driver from WCH's
+website.
+
+## Firmware
+
+Choose **Firmware → Open Firmware Image...** to open an image (`.hex`) in a
+Firmware window. Each image gets its own window. The window never saves over
+the file it opened: use **Save As...**, or **Flash to PX-41CX...** to write it
+to the calculator.
+
+**Start from your own calculator's firmware.** The images built from Paxer
+Labs' public release files can be a different build from the one on your
+calculator. The safest image to customise is the read-back a flash saves (see
+[Backups and recovery](#backups-and-recovery)), which is exactly what your
+calculator runs.
+
+### Info lines and date language
+
+The **Info Lines** box holds the firmware's four Info lines, up to 31
+characters each. An empty line is saved blank. Info lines can be changed only
+in firmware versions PX41_Explorer knows; in others the box is read-only.
+
+**Date language** sets the language of the calculator's dates. Firmware
+before 0.903 can't change it.
+
+### Modules
+
+The **ROM Slots** list shows each installed module, the pages it is on and
+its XROM number. Modules come from **MOD files** (`.mod`):
+
+- **Load Module...** reads a MOD file and places its pages by the file's own
+  page fields. Every field of the placement is shown, and you can change any
+  of them before loading.
+- **Edit Placement...** moves an installed module.
+- **Empty Module** removes the selected module; **Empty All Modules...**
+  removes them all.
+
+**Where to get MOD files.** The MOD files of the HP application pacs, the
+PPC ROM, ZENROM and MATHSTAT match the PX-41CX's stock ROMs word for word.
+Ángel Martin's current modules are on the DM41X resources page of
+[SwissMicros' site](https://www.swissmicros.com/).
+
+**Where modules can go.** From testing on the calculator:
+
+- By default, a module goes on the first free pages from 8 up. Every stock
+  module works there.
+- **Pages 6 and 7** work for most modules, but not the PPC ROM (it crashes
+  CAT 2 there) or the HP-16C emulator (its manual says so).
+- **Page 4** is only for modules written for it, such as Library#4 and OS4.
+  An ordinary module's functions are never found there.
+- A module with lower and upper halves needs two **adjacent** pages, not
+  necessarily an even/odd pair: Advantage on 7/8 and the PPC ROM on B/C both
+  work.
+- When two modules share an XROM number or a page, only one of them can be
+  plugged in at a time.
+- Check each module's own needs: Ladybug needs OS4 on page 4, and modules
+  written for Library#4 need Library#4.
+
+### Flashing
+
+**Flash to PX-41CX...** in a Firmware window writes its image to the
+calculator. **Flashing erases the calculator's memory and resets its clock to
+2021-03-05 01:00.** To keep the memory, use Get State before flashing and Send
+State afterwards.
+
+A flash takes a few minutes and two moves of the RUN/FLASH switch. Keep the
+calculator plugged in until the dialog says it's done. The dialog:
+
+1. asks you to set the switch to FLASH, then reads the installed firmware until
+   two reads agree, and saves it as the recovery image;
+2. shows what the new image changes, and asks you to confirm (twice if it is a
+   different firmware version);
+3. writes the image and reads it back to check it;
+4. asks you to set the switch back to RUN, and, if *Then set the calculator's
+   clock* is ticked, goes on to set the clock as Set Clock does.
+
+You can cancel until the write starts.
+
+### Backups and recovery
+
+Every flash makes a new folder under `PX41_Explorer Backups` in your home
+folder, holding:
+
+- `installed.hex`, the firmware that was on the calculator before the flash;
+- `report.txt`, a record of each step.
+
+Both are written as the flash goes, so a flash that's cut short still leaves
+them.
+
+If a flash goes wrong, choose **Firmware → Flash Recovery Image...** and pick
+that `installed.hex`.
+
+If the app can't, flash it by hand with Microchip's
+[pymcuprog](https://pypi.org/project/pymcuprog/), with the switch on FLASH
+(the port name differs by computer):
+
+```sh
+pymcuprog write -t uart -u /dev/cu.wchusbserial210 -d avr128da32 -f installed.hex --erase --verify
+```
+
+Use `avr128da28` on a board with the 28-pin chip. Then set the switch to RUN
+and set the clock.
+
+## Preferences
+
+PX41_Explorer keeps its own preferences, recent files and XROM libraries in
+`.px41_explorer.json` in your home folder, apart from DM41_Explorer's. The
+General, Appearance and Fonts tabs work as in
+[DM41_Explorer](README.md#preferences); the Connection tab holds the
+[serial port](#the-serial-port).
+
+## Running from source
+
+```sh
+git clone https://github.com/mwheinz/DM41_Explorer.git
+cd DM41_Explorer
+python3 -m venv venv
+source venv/bin/activate   # on Windows: venv\Scripts\activate
+pip install -r requirements.txt
+cd src
+python3 -m gui.px41.app
+```
+
+On Linux, install `tkinter` first if Python doesn't include it (e.g. `sudo apt
+install python3-tk` on Debian/Ubuntu).
+
+## More information
+
+- [Pierre Houbert's PX-41CX page](http://www.phweb.me/clones/px41cx/index.php)
+  has the calculator's manuals.
+- Issue [#87](https://github.com/mwheinz/DM41_Explorer/issues/87) records how
+  the PX-41CX's USB link and firmware were worked out.
+
+## License
+
+PX41_Explorer is part of DM41_Explorer: Copyright (C) 2026 Michael Heinz,
+under the GNU General Public License, version 3. See [`LICENSE`](LICENSE).

@@ -2,8 +2,12 @@
 
 A Windows, MacOS, and Linux desktop GUI for reading, writing, and editing the
 memory of a [DM41L/X](https://www.swissmicros.com/) (HP‑41CX emulator) over its
-serial console or USB disk interface, and of a PX-41CX (an HP-41CX clone) from
-its memory dumps.
+serial console or USB disk interface. It also opens and saves the memory dumps
+of a PX-41CX (an HP-41CX clone).
+
+> **Have a PX-41CX?** Its sister app, **PX41_Explorer**, edits its memory, gets
+> and sends its state over USB, and edits and flashes its firmware. See
+> [README_PX41.md](README_PX41.md).
 
 ## Features
 
@@ -45,8 +49,8 @@ its memory dumps.
 ## Using DM41_Explorer
 
 DM41_Explorer works in one of two ways: connected over USB serial (for the
-DM41L), or disk-based (for the DM41X, for PX-41CX memory dumps, or for editing
-saved state files).
+DM41L), or disk-based (for the DM41X, or for editing saved state files,
+PX-41CX memory dumps included).
 
 ### Connecting to a DM41L
 
@@ -85,8 +89,8 @@ save and preselect this port for future sessions.
 
 ### Working in Disk-Based Mode
 
-The DM41X and PX-41CX use a disk-based USB interface and supports the storage
-of multiple state files.
+The DM41X uses a disk-based USB interface and supports the storage of multiple
+state files.
 
 #### DM41X
 
@@ -110,36 +114,12 @@ and choose “Load DM41 State File.”
 Additionally, the “File” menu may be used to load and save state files from
 other directories on your computer.
 
-#### Working with PX-41CX Memory Dumps
+#### PX-41CX Memory Dumps
 
-The PX-41CX saves its memory as a dump (`.px41`) over its USB serial
-connection: MENU → COMDUMP on the calculator, received on the computer with a
-terminal program or the `Receive.py` script from the [Calculator
-Scripts](https://calculator-scripts.sourceforge.io/px-41cx/dump/) project.
-[Pierre Houbert's PX-41CX page](http://www.phweb.me/clones/px41cx/index.php)
-has the calculator's manuals, which explain sending and receiving dumps with a
-terminal program such as CoolTerm. DM41_Explorer doesn't talk to the PX-41CX
-itself yet; it opens and saves the dump files.
-
-#### Recovering a PX-41CX after a failed flash
-
-PX41_Explorer (still in development) can flash PX-41CX firmware. Flashing
-erases the calculator's memory, so save it first with Get State if you want
-it. Before writing, the app reads back the installed firmware and saves it
-(`installed.hex`) in a new folder under `PX41_Explorer Backups` in your home
-folder, with a `report.txt` of each step. If a flash goes wrong, choose
-Firmware → Flash Recovery Image... and pick that `installed.hex`.
-
-If the app can't, flash it by hand with Microchip's
-[pymcuprog](https://pypi.org/project/pymcuprog/), with the switch on FLASH
-(the port name differs by computer):
-
-```sh
-pymcuprog write -t uart -u /dev/cu.wchusbserial210 -d avr128da32 -f installed.hex --erase --verify
-```
-
-Use `avr128da28` on a board with the 28-pin chip. Then set the switch to RUN
-and set the clock.
+DM41_Explorer opens and saves PX-41CX memory dumps (`.px41`) in DM41L or DM41X
+mode; see [Calculator model](#calculator-model). To get a dump from the
+calculator or send one back, or to work with its firmware, use
+[PX41_Explorer](README_PX41.md).
 
 ## The Tabs
 
@@ -342,9 +322,8 @@ elsewhere they do nothing.
 
 The five Connect-menu shortcuts (Connect / Reconnect, Disconnect, Set
 Calculator Time, Get State, Send State) work in **DM41L mode** only. A DM41X
-has no serial console, and DM41_Explorer can't use the PX-41CX's yet, so in
-DM41X and PX-41CX mode those menu items are greyed out and the shortcuts say
-so rather than doing anything — see “Calculator model” below.
+has no serial console, so in DM41X mode those menu items are greyed out and the
+shortcuts say so rather than doing anything — see “Calculator model” below.
 
 ## Preferences
 
@@ -357,7 +336,7 @@ kept in `.dm41_explorer.json` in your home folder.
 
 ![Preferences, General tab](resources/screenshots/prefs_general.png)
 
-- **Calculator model:** DM41L, DM41X or PX-41CX; see [Calculator
+- **Calculator model:** DM41L or DM41X; see [Calculator
   model](#calculator-model). Changing the model starts a new, empty memory state.
 - **Log level** and **Log file directory:** how much DM41_Explorer records in
   its log file, `dm41_explorer.log`, and where that file goes. Attach the log
@@ -414,14 +393,16 @@ DM41_Explorer works as one model at a time, chosen in Preferences → General
 → Calculator model and shown in the status bar. New installations start in
 **DM41X mode**, the more common device.
 
-| | DM41L mode | DM41X mode | PX-41CX mode |
-| --- | --- | --- | --- |
-| Serial connection | Yes | No — a DM41X has no serial console | No — not yet supported |
-| Extended memory | 362 registers | 600 registers | 600 registers |
-| Functions | the HP-41CX set | that, plus the DM41X’s own | the HP-41CX set |
-| Plug-in modules | none — it can’t load modules | any, named by the [XROM libraries](#xrom-libraries) you turn on | any, as on the DM41X |
-| Key Assignments tab | the DM41L keyboard | the classic HP-41 keyboard | the classic HP-41 keyboard |
-| New files default to | `.dm41` | `.d41` | `.px41` |
+| | DM41L mode | DM41X mode |
+| --- | --- | --- |
+| Serial connection | Yes | No — a DM41X has no serial console |
+| Extended memory | 362 registers | 600 registers |
+| Functions | the HP-41CX set | that, plus the DM41X’s own |
+| Plug-in modules | none — it can’t load modules | any, named by the [XROM libraries](#xrom-libraries) you turn on |
+| Key Assignments tab | the DM41L keyboard | the classic HP-41 keyboard |
+| New files default to | `.dm41` | `.d41` |
+
+The PX-41CX has its own app, [PX41_Explorer](README_PX41.md).
 
 A few things follow from this:
 
@@ -429,18 +410,16 @@ A few things follow from this:
   data from one model to the other, export them before switching and import
   them afterwards.
 - **Opening a state that is too large for a DM41L**, while in DM41L mode,
-  offers to switch to DM41X or PX-41CX mode so it can be opened. Accepting
+  offers to switch to DM41X mode so it can be opened. Accepting
   applies for that session only and does not change the saved setting; the
   status bar then reads “DM41X mode (this session)”. Declining leaves
   everything as it was.
-- **Opening a PX-41CX dump** in DM41L or DM41X mode offers to switch to PX-41CX
-  mode, for that session only. If you decline, it opens in the current mode, as
-  long as it fits.
+- **Opening a PX-41CX dump** opens it in the current mode, as long as it fits;
+  in DM41L mode, a dump too large for a DM41L offers DM41X mode, as above.
 
 A `.dm41` or `.d41` file says nothing about which DM41 wrote it — the two are
-the same format — so the mode, not the file, decides how one is read. A
-`.px41` dump does say it came from a PX-41CX, which is why opening one offers
-that mode. When you save, the file's extension decides its layout: `.px41`
+the same format — so the mode, not the file, decides how one is read. When
+you save, the file's extension decides its layout: `.px41`
 writes a PX-41CX dump, and `.dm41` or `.d41` a DM41 state file. Save State
 As… suggests the extension of the file you opened, or, for a new state, the
 current mode's.
