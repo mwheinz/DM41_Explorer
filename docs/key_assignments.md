@@ -238,9 +238,10 @@ opens the PX-41CX's own settings menu; it is not an HP-41 key and has no
 key code, so it can't be assigned. Every assignable key keeps its HP-41
 key code, so a key number means the same key, by its printed name, on
 all three models. The layout comes from the keyboard picture in the
-PX-41CX manual (page 7), which says the other keys keep the HP-41's
-names; that they keep its key codes too is still to be checked on the
-calculator.
+PX-41CX manual (page 7). The key codes were checked on a PX-41CX
+(2026-12-18): a state assigning 25 functions, shifted and unshifted, to
+at least two keys in every row and column was sent with Send State, and
+every key ran the function drawn on it.
 
 **The Explorer draws one of them at a time**, the one belonging to the
 model it is working as (the DM41L/DM41X mode, issue #43). GitHub
