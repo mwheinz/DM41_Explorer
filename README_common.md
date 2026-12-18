@@ -46,8 +46,8 @@ Shift- or Cmd/Ctrl-click to select their rows before choosing Export.
 ![Key Assigns - DM41X layout](resources/screenshots/key_assigns_dm41x.png)
 
 The Key Assignments tab allows you to view and edit the user key assignments
-in the loaded state file. It shows the DM41L's own keyboard in DM41L mode, and
-the classic HP-41 keyboard otherwise.
+in the loaded state file. It shows the DM41L's own keyboard in DM41L mode, the
+PX-41CX's in PX41_Explorer, and the classic HP-41 keyboard otherwise.
 
 Each key has a button for its unshifted assignment and one for its
 shifted assignment; clicking either lets you edit it. You can choose:

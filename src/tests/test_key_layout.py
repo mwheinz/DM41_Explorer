@@ -18,6 +18,7 @@ from gui.common.key_assignments_tab import (
     DM41L_LAYOUT,
     DM41X_LAYOUT,
     GRID_COLUMNS,
+    PX41CX_LAYOUT,
     KeyAssignmentsTab,
     layout_placements,
 )
@@ -27,8 +28,11 @@ from memory import DM41L, DM41X, Memory
 # -- The layout tables ------------------------------------------------------
 
 
-def test_every_row_of_both_layouts_divides_the_grid_evenly():
-    for layout in (DM41L_LAYOUT, DM41X_LAYOUT):
+LAYOUTS = [DM41L_LAYOUT, DM41X_LAYOUT, PX41CX_LAYOUT]
+
+
+def test_every_row_of_every_layout_divides_the_grid_evenly():
+    for layout in LAYOUTS:
         for row in layout:
             assert GRID_COLUMNS % len(row) == 0, row
 
@@ -41,14 +45,14 @@ def _keys(layout):
     return [p.cell for p in layout_placements(layout) if isinstance(p.cell, int)]
 
 
-@pytest.mark.parametrize("layout", [DM41L_LAYOUT, DM41X_LAYOUT])
+@pytest.mark.parametrize("layout", LAYOUTS)
 def test_each_assignable_key_is_placed_exactly_once(layout):
     keys = _keys(layout)
     assert len(keys) == len(set(keys)) == 34
 
 
 def test_placements_cover_every_position_of_a_layout_exactly_once():
-    for layout in (DM41L_LAYOUT, DM41X_LAYOUT):
+    for layout in LAYOUTS:
         covered = {}
         for p in layout_placements(layout):
             for row in range(p.row, p.row + p.rowspan):
@@ -70,6 +74,21 @@ def test_enter_is_double_height_on_the_dm41l():
     [other] = [p for p in layout_placements(DM41L_LAYOUT) if p.cell == 44]
     assert enter.rowspan == 2
     assert enter.columnspan == other.columnspan
+
+
+def test_enter_is_an_ordinary_key_on_the_px41cx():
+    """#101: ENTER is as wide as CHS, and the column on the right holds
+    MENU, ALPHA, PGM, USR and ON."""
+    [enter] = [p for p in layout_placements(PX41CX_LAYOUT) if p.cell == 41]
+    [other] = [p for p in layout_placements(PX41CX_LAYOUT) if p.cell == 42]
+    assert (enter.columnspan, enter.rowspan) == (other.columnspan, 1)
+    assert [row[-1] for row in PX41CX_LAYOUT[3:]] == [
+        "MENU",
+        "ALPHA",
+        "PGM",
+        "USR",
+        "ON",
+    ]
 
 
 def test_only_adjacent_repeats_merge():

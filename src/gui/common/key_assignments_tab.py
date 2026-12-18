@@ -55,6 +55,7 @@ from memory.keyboard import (  # noqa: F401 -- re-exported for the tests
     DM41L_LAYOUT,
     DM41X_LAYOUT,
     GRID_COLUMNS,
+    PX41CX_LAYOUT,
     CellPlacement,
     layout_for_profile,
     layout_placements,
@@ -112,6 +113,7 @@ STATIC_CELL_BG_COLORS = {
     "ON": NON_ASSIGNABLE_BG_COLOR,
     "USR": NON_ASSIGNABLE_BG_COLOR,
     "PGM": NON_ASSIGNABLE_BG_COLOR,
+    "MENU": NON_ASSIGNABLE_BG_COLOR,  # the PX-41CX's (#101)
     "DSP": NON_ASSIGNABLE_BG_COLOR,
     "CST": NON_ASSIGNABLE_BG_COLOR,
     "⬆︎": NON_ASSIGNABLE_BG_COLOR,
@@ -128,6 +130,7 @@ STATIC_CELL_TEXT_COLORS = {
     "ON": ("gray90", "gray10"),
     "USR": ("gray90", "gray10"),
     "PGM": ("gray90", "gray10"),
+    "MENU": ("gray90", "gray10"),
     "DSP": ("gray90", "gray10"),
     "CST": ("gray90", "gray10"),
     "⬆︎": ("gray90", "gray10"),

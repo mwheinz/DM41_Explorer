@@ -119,6 +119,28 @@ def test_only_the_rendered_profiles_keyboard_is_drawn(tab):
     assert len(tab._key_buttons) == key_cells(DM41X_LAYOUT) * 2
 
 
+def test_the_px41cx_draws_its_own_keyboard(tab):
+    """#101: MENU, ALPHA, PGM, USR and ON down the right-hand side, and
+    every assignable key, ENTER included, one position wide."""
+    from memory import PX41CX
+    from memory.keyboard import GRID_COLUMNS, PX41CX_LAYOUT
+
+    tab.render(Memory(profile=PX41CX))
+    assert tab._built_for == "PX-41CX"
+    keys = {k for k, _shifted in tab._key_buttons}
+    assert keys == {c for row in PX41CX_LAYOUT for c in row if isinstance(c, int)}
+    enter = tab._key_buttons[(41, False)].master.grid_info()  # its key
+    assert int(enter["column"]) == 0
+    assert int(enter["columnspan"]) == GRID_COLUMNS // 5
+
+
+def test_the_px41cx_menu_key_is_coloured_like_on_usr_and_pgm():
+    """#101: MENU is one of the dark fixed keys, not a plain card."""
+    from gui.common.key_assignments_tab import STATIC_CELL_BG_COLORS
+
+    assert STATIC_CELL_BG_COLORS["MENU"] == STATIC_CELL_BG_COLORS["PGM"]
+
+
 def test_a_profile_change_rebuilds_the_grid(tab):
     """A mode change hands the tab a Memory with a different profile. The
     grid must be rebuilt, not relabelled -- the keys are in different

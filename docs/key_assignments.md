@@ -220,13 +220,27 @@ For example:
 
 ## 5. Keyboard Layouts
 
-The DM41L and the DM41X assign the same 34 keys, but their physical
-keyboards arrange them differently: the DM41X (like the original HP-41)
-has eight rows of five or six keys, while the DM41L's more compact
+The DM41L, the DM41X and the PX-41CX assign the same 34 keys, but their
+physical keyboards arrange them differently: the DM41X (like the original
+HP-41) has eight rows of five or six keys, while the DM41L's more compact
 keyboard is four rows of ten, relocating several keys. The `ENTER` key
-(41) is one double-size key on both — double-width on the DM41X,
+(41) is one double-size key on both DM41s — double-width on the DM41X,
 double-height on the DM41L — and occupies two grid positions while
 remaining a single key with a single pair of assignments.
+
+The PX-41CX (GitHub issue #101) has eight rows of five. The top three
+rows are the HP-41's. Below them `ENTER` is an ordinary single key, so
+`CHS`, `EEX` and `←` (42-44) sit one place further left than on the
+HP-41, and the keys below keep their HP-41 positions in the same four
+columns. `ON`, `USR`, `PGM` and `ALPHA` move from the top of the
+keyboard to a fifth column on the right, under a new `MENU` key. `MENU`
+opens the PX-41CX's own settings menu; it is not an HP-41 key and has no
+key code, so it can't be assigned. Every assignable key keeps its HP-41
+key code, so a key number means the same key, by its printed name, on
+all three models. The layout comes from the keyboard picture in the
+PX-41CX manual (page 7), which says the other keys keep the HP-41's
+names; that they keep its key codes too is still to be checked on the
+calculator.
 
 **The Explorer draws one of them at a time**, the one belonging to the
 model it is working as (the DM41L/DM41X mode, issue #43). GitHub
@@ -271,8 +285,8 @@ first, then global label, as in "The Lookup Algorithm"), are in
 
 The tab's **Save PDF...** button (GitHub issue #76) writes the same
 keyboard as a printable PDF (`memory/keyboard_pdf.py`, built with
-reportlab): the DM41X portrait and the DM41L, whose rows are ten keys
-long, landscape. The page is titled with the state's name (its file
+reportlab): the DM41X and the PX-41CX portrait, and the DM41L, whose
+rows are ten keys long, landscape. The page is titled with the state's name (its file
 name without the extension), with the model, the date and the number
 of assignments below in smaller print. Each assignable key shows its shifted assignment on a
 gold strip across its top and its unshifted one below; a global

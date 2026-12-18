@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from memory import DM41L, DM41X, Memory
+from memory import DM41L, DM41X, PX41CX, Memory
 from memory import keyboard_pdf
 from memory.keyboard import (
     FUNCTION,
@@ -132,7 +132,11 @@ def test_text_presentation_selectors_are_dropped():
 
 @pytest.mark.parametrize(
     "fixture, profile",
-    [("keyassigns.dm41", DM41L), ("keyassigns.dm41", DM41X)],
+    [
+        ("keyassigns.dm41", DM41L),
+        ("keyassigns.dm41", DM41X),
+        ("keyassigns.dm41", PX41CX),
+    ],
 )
 def test_each_assignment_is_drawn_on_its_own_key(drawn, fixture, profile):
     """Every assignment's name is drawn inside its key: the shifted one
@@ -185,6 +189,13 @@ def test_the_dm41l_is_drawn_landscape_and_the_dm41x_portrait():
     llx, lly, urx, ury = _media_box(key_assignments_pdf(memory, date=DATE))
     assert urx > ury
     memory = Memory(profile=DM41X)
+    llx, lly, urx, ury = _media_box(key_assignments_pdf(memory, date=DATE))
+    assert urx < ury
+
+
+def test_the_px41cx_is_drawn_portrait():
+    """#101: five keys a row, like the DM41X."""
+    memory = Memory(profile=PX41CX)
     llx, lly, urx, ury = _media_box(key_assignments_pdf(memory, date=DATE))
     assert urx < ury
 

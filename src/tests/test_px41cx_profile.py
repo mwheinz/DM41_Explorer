@@ -19,7 +19,7 @@ from memory import (
     Memory,
     check_profile_fit,
 )
-from memory.keyboard import DM41X_LAYOUT, layout_for_profile
+from memory.keyboard import PX41CX_LAYOUT, layout_for_profile
 from memory.xrom_library import builtin_xrom_names
 
 DATA_DIR = Path(__file__).parent / "data"
@@ -64,8 +64,9 @@ def test_a_dm41_state_opened_with_it_keeps_its_dm41_header():
     assert memory._header == "DM41"
 
 
-def test_it_draws_the_classic_hp41_keyboard():
-    assert layout_for_profile(PX41CX) is DM41X_LAYOUT
+def test_it_draws_its_own_keyboard():
+    """#101: not the HP-41's, which #82 assumed."""
+    assert layout_for_profile(PX41CX) is PX41CX_LAYOUT
 
 
 def test_its_mode():

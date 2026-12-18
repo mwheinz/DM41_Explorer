@@ -2,10 +2,10 @@
 The calculator keyboards and what each key is assigned to, without Tk.
 
 The Key Assignments tab draws these, and so does the PDF keyboard diagram
-(memory/keyboard_pdf.py, GitHub issue #76). Both models assign the same
-34 keys, but their physical keyboards lay them out differently (see
-docs/key_assignments.md, "Keyboard Layouts"), so there are two layout
-tables.
+(memory/keyboard_pdf.py, GitHub issue #76). Every model assigns the
+same 34 keys, but their physical keyboards lay them out differently (see
+docs/key_assignments.md, "Keyboard Layouts"), so each has its own layout
+table.
 
 Layout tables: each row is a list of cells, where an int is an assignable
 key number (`MN` notation, docs sec 2) and a str is a non-assignable
@@ -17,7 +17,8 @@ both keyboards, so it is listed in two neighbouring positions: side by
 side in a row (the DM41X's double-width key) or one above the other in
 the same position of two rows (the DM41L's double-height key). Repeating
 an assignable key number like this makes it ONE key that spans those
-positions -- see layout_placements().
+positions -- see layout_placements(). The PX-41CX's ENTER is an ordinary
+single key.
 """
 
 from dataclasses import dataclass
@@ -34,6 +35,23 @@ DM41X_LAYOUT = [
     [81, 82, 83, "CST", 84],
 ]
 
+# The PX-41CX (#101): the HP-41's keys in their usual places, except that
+# ENTER is single-width, so the four keys under it move left one place,
+# and ON, USR, PGM and ALPHA move from the top of the keyboard to a column
+# on the right, under the new MENU key. MENU is the PX-41CX's own menu,
+# not an HP-41 key, so it can't be assigned. From the PX-41CX manual's
+# keyboard picture (page 7).
+PX41CX_LAYOUT = [
+    [11, 12, 13, 14, 15],
+    [21, 22, 23, 24, 25],
+    ["SHIFT", 32, 33, 34, 35],
+    [41, 42, 43, 44, "MENU"],
+    [51, 52, 53, 54, "ALPHA"],
+    [61, 62, 63, 64, "PGM"],
+    [71, 72, 73, 74, "USR"],
+    [81, 82, 83, 84, "ON"],
+]
+
 DM41L_LAYOUT = [
     [11, 12, 13, 14, 15, 42, 51, 52, 53, 54],
     [21, 22, 23, 24, 25, 43, 61, 62, 63, 64],
@@ -47,7 +65,7 @@ DM41L_LAYOUT = [
 LAYOUT_BY_PROFILE = {
     "DM41L": DM41L_LAYOUT,
     "DM41X": DM41X_LAYOUT,
-    "PX-41CX": DM41X_LAYOUT,  # the HP-41's own keyboard (#82)
+    "PX-41CX": PX41CX_LAYOUT,
 }
 FALLBACK_LAYOUT = DM41X_LAYOUT
 
