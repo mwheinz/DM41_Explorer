@@ -88,7 +88,10 @@ its issue ("Part of #61.", "Fifth step of #61."). Wrap at ~72 columns.
   `mod_file.py` reads MOD1 modules (#100) and places their pages by
   their own page fields, on the first free pages from 8 (#98); the user
   may move them to 4 or 6-7 too (`USER_PAGES`). `clock.py`
-  builds the state that sets the clock (#99).
+  builds the state that sets the clock (#99). `splash.py` is the
+  power-off image (#102): display blocks in three pieces of flash from
+  0.904 on (settable), run-length before (read-only); pixels are
+  250 x 122 bytes, 1 for dark.
 - `engine/` -- serial console protocol (`SerialManager`, `CommandEngine`,
   command classes). `tools/fake_dm41_device.py` fakes a device on a pty.
   `px41_link.py` is the PX-41CX's COM DUMP/LOAD over USB serial (#94): no
@@ -114,8 +117,8 @@ its issue ("Part of #61.", "Fifth step of #61."). Wrap at ~72 columns.
     thread), `calculator_menu.py`, `connection_preferences.py`; and the
     Firmware window (#97) on `px41/`: `firmware_menu.py` (one window per
     image), `firmware_window.py` (slots, clashes, Info lines, language,
-    Save As only, never over the opened file; no .ROM import or
-    export), `firmware_slot_dialog.py` (Edit Placement),
+    power-off image, Save As only, never over the opened file; no
+    .ROM import or export), `firmware_slot_dialog.py` (Edit Placement),
     `module_dialog.py` (Load Module, every field editable, #100);
     and flashing (#98): `flash.py` saves a read-back of the installed
     firmware to a backup folder, writes, and reads back, all in one
