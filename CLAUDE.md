@@ -16,7 +16,9 @@ dm41-venv/bin/ruff check .
 dm41-venv/bin/python -m pytest                   # ASK FIRST (see below); ~75 s
 dm41-venv/bin/python -m pytest src/tests/test_regions.py -k name
 dm41-venv/bin/python -m pytest -m dm41l --dm41l-port=PORT  # real DM41L; + --dm41l-allow-writes
-cd src && ../dm41-venv/bin/python -m gui.app      # run the app
+dm41-venv/bin/python -m pytest -m px41_firmware --px41-firmware-dir=DIR  # + --px41-utility=SCRIPT
+cd src && ../dm41-venv/bin/python -m gui.app      # run DM41_Explorer
+cd src && ../dm41-venv/bin/python -m gui.px41.app # run PX41_Explorer (no build yet)
 cd src && ../dm41-venv/bin/python -m tests.golden # regenerate golden.json
 ```
 
@@ -72,8 +74,26 @@ its issue ("Part of #61.", "Fifth step of #61."). Wrap at ~72 columns.
   libraries in `memory/xroms/` via `xrom_library.py`. On a real DM41X, name
   lookup (ASN) prefers plugged-in module XROMs over same-named mainframe
   functions.
+- `px41/` -- PX-41CX firmware images (#96), no Tk and no logging, like
+  `memory/`: `intel_hex.py` reads and writes Intel HEX (Paxer Labs'
+  releases and prog.py read-backs), `firmware.py` the ROM slot table,
+  slot ROM images, `.ROM` files, Info lines, date language and image
+  diffs; it raises `FirmwareError`. Info-line addresses differ by version
+  (`INFO_LINES_BY_VERSION`); an unknown version is read-only there. The
+  images are copyrighted, so CI tests build synthetic ones and
+  `test_px41_firmware_images.py` checks real ones on request (`-m
+  px41_firmware`), against px41cx-utility too. `updi.py` reads and
+  writes the flash over serial UPDI through pymcuprog (#98), imported
+  only when used; it never writes fuses and raises `UpdiError`.
+  `mod_file.py` reads MOD1 modules (#100) and places their pages by
+  their own page fields, on the first free pages from 8 (#98); the user
+  may move them to 4 or 6-7 too (`USER_PAGES`). `clock.py`
+  builds the state that sets the clock (#99).
 - `engine/` -- serial console protocol (`SerialManager`, `CommandEngine`,
   command classes). `tools/fake_dm41_device.py` fakes a device on a pty.
+  `px41_link.py` is the PX-41CX's COM DUMP/LOAD over USB serial (#94): no
+  Tk, no logging, raises `PX41LinkError`; tests drive it with a fake port
+  and clock. The `tools/px41_*.py` experiment tools share its code.
 - `gui/` -- CustomTkinter app, one module per tab/dialog, split so a
   second app (PX41_Explorer, #87) can share the window (#91).
   `gui/app.py` is only the entry point; it runs `gui/dm41/app.py`.
@@ -88,6 +108,31 @@ its issue ("Part of #61.", "Fifth step of #61."). Wrap at ~72 columns.
     `app.py`, filling the hooks with the DM41L serial console:
     `connection.py`, `port_dialog.py`, `connect_menu.py`,
     `connection_preferences.py` (the Preferences Connection tab).
+  - `gui/px41/` -- PX41_Explorer (#93): `PX41ExplorerApp(MainWindow)`,
+    PX-41CX mode only, filling the hooks with Get/Send State (#94):
+    `transfer.py`, `transfer_dialog.py` (runs a transfer off the Tk
+    thread), `calculator_menu.py`, `connection_preferences.py`; and the
+    Firmware window (#97) on `px41/`: `firmware_menu.py` (one window per
+    image), `firmware_window.py` (slots, clashes, Info lines, language,
+    Save As only, never over the opened file; no .ROM import or
+    export), `firmware_slot_dialog.py` (Edit Placement),
+    `module_dialog.py` (Load Module, every field editable, #100);
+    and flashing (#98): `flash.py` saves a read-back of the installed
+    firmware to a backup folder, writes, and reads back, all in one
+    `TransferDialog`. Every UPDI session clears the calculator's memory
+    and resets its clock; the user is warned, not made to save it.
+    `clock.py` sets the clock (#99) by LOADing a state holding CLK
+    (`px41/clock.py`), which waits at a PROMPT for R/S at the minute
+    the dialog counts down to: Calculator > Set Clock..., or a flash's
+    last step.
+    Must not import `gui.dm41`, or anything in `engine` but
+    `engine.px41_link`. `gui/common` must not import `px41`.
+    `tests/px41_images.py` builds the synthetic images its tests use.
+  - Each app's preferences class (`config.py`) sets its file and the
+    modes it offers: `ProjectConfig` is DM41_Explorer's (DM41L, DM41X;
+    no PX-41CX mode, but it opens and saves `.px41`), `PX41Config`
+    PX41_Explorer's (`~/.px41_explorer.json`). Tests patch
+    `PREFS_FILE` on the class.
   - All fonts come from the roles in `gui/common/fonts.py`
     (`font_for(role)`); `test_no_hardcoded_fonts.py` fails on any literal
     family/size/`CTkFont(...)` elsewhere in `gui/`.

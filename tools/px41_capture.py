@@ -46,7 +46,6 @@ approved under System Settings, General, Login Items & Extensions; and
 
 import argparse
 import datetime
-import os
 import re
 import sys
 import time
@@ -54,12 +53,13 @@ from collections import Counter
 from pathlib import Path
 
 import serial
-from serial.tools import list_ports
 
 from px41_verify import check_dump, compare_dumps, describe_differences
 
-BAUD = 115200
-PX41_USB_ID = (0x1A86, 0x7522)  # WCH CH340 variant used by the PX-41CX
+# px41_verify put src/ on the path. The app's own link code (#94) says what
+# the calculator's port is; this tool keeps its experiment options.
+from engine.px41_link import BAUD, PX41_USB_ID, find_port  # noqa: E402
+
 DEFAULT_OUT = Path(__file__).resolve().parent.parent / "src" / "scratch" / "px41"
 
 # A line that is exactly "EOF" or "PX41", whatever line ending follows it
@@ -72,16 +72,6 @@ def line_start(data, match):
     """Offset of the matched line's first character (skipping the newline)."""
     pos = match.start()
     return pos if data[pos : pos + 1] not in (b"\r", b"\n") else pos + 1
-
-
-def find_port(explicit):
-    """Return the port path if it exists now, else None."""
-    if explicit:
-        return explicit if os.path.exists(explicit) else None
-    for p in list_ports.comports():
-        if (p.vid, p.pid) == PX41_USB_ID:
-            return p.device
-    return None
 
 
 def wait_for_port(explicit, timeout):

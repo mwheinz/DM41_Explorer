@@ -95,3 +95,37 @@ test_px41_state_format.py loads every `px41cx_*.px41`.
   all three extended memory regions, with XM39. split between the second
   and third. LF line endings, a trailing space on register rows, all-zero
   rows left out.
+
+## PX-41CX firmware images (#96) -- not in this folder
+
+The firmware images are Paxer Labs' and HP's copyrighted work, so they are
+never committed; `test_px41_firmware_images.py` reads them from a folder
+of your own, and compares our edits with px41cx-utility's when it is set
+up. Both are opt-in: a plain `pytest`, and CI, skip them.
+
+1. Unzip Paxer Labs' firmware releases (the `.hex` files) into any folder
+   outside the repository.
+2. Clone px41cx-utility and give it a venv of its own:
+
+   ```sh
+   git clone https://github.com/diemheych/px41cx-utility ~/Work/px41cx-utility
+   cd ~/Work/px41cx-utility
+   python3 -m venv .venv
+   .venv/bin/pip install intelhex pypng
+   ```
+
+3. Tell pytest where the script is, once, in your shell profile. Its
+   `.venv` is found beside it; set PX41_UTILITY_PYTHON for any other
+   Python.
+
+   ```sh
+   export PX41_UTILITY=~/Work/px41cx-utility/px41cx_utility.py
+   ```
+
+4. Run them, naming the firmware folder each time:
+
+   ```sh
+   dm41-venv/bin/python -m pytest -m px41_firmware --px41-firmware-dir=DIR
+   ```
+
+Without PX41_UTILITY the comparisons are skipped, and the rest still run.

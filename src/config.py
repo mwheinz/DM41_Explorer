@@ -1,6 +1,7 @@
 """
 Centralized configuration for DM41_Explorer (and any sibling app that shares
-this code). Each app keeps its own preferences file -- see ProjectConfig's
+this code). Each app keeps its own preferences file -- a subclass with its
+own PREFS_FILE, such as PX41Config (#93), or ProjectConfig's
 `prefs_filename` argument -- so installing more than one never makes them
 overwrite each other's settings or recent-file lists.
 """
@@ -60,11 +61,20 @@ class _Pref:
 
 
 class ProjectConfig:
-    """Centralized configuration with file-based persistence."""
+    """Centralized configuration with file-based persistence: DM41_Explorer's.
+    Another app subclasses it with its own PREFS_FILE, MODES and
+    DEFAULT_MODE (see PX41Config)."""
 
     # Persistent storage location in the user's home directory. This is the
     # DM41_Explorer's file.
     PREFS_FILE = Path.home() / ".dm41_explorer.json"
+
+    # The modes this app offers, in the order Preferences lists them, and
+    # the one a new install (or a saved mode the app no longer offers) gets.
+    # DM41_Explorer has no PX-41CX mode; it still opens and saves .px41
+    # files in its own modes (#93).
+    MODES = (DeviceMode.DM41L, DeviceMode.DM41X)
+    DEFAULT_MODE = DEFAULT_MODE
 
     # Default values
     DEFAULT_PREFS = {
@@ -179,14 +189,21 @@ class ProjectConfig:
 
         A hand-edited or unrecognised value reads as the default rather
         than raising, so a bad preferences file cannot stop the app
-        starting."""
-        return DeviceMode.from_value(self._prefs["mode"])
+        starting. So does a mode this app doesn't offer: a PX-41CX mode
+        saved by DM41_Explorer before #93 reads as DM41X. It isn't written
+        back until the preferences are next saved."""
+        return self._offered(self._prefs["mode"])
 
     @mode.setter
     def mode(self, value):
         """Accepts a DeviceMode or its name; stores the name, so the
-        preferences file stays readable JSON."""
-        self._prefs["mode"] = DeviceMode.from_value(value).value
+        preferences file stays readable JSON. A mode this app doesn't
+        offer is stored as its default."""
+        self._prefs["mode"] = self._offered(value).value
+
+    def _offered(self, value) -> DeviceMode:
+        mode = DeviceMode.from_value(value, self.DEFAULT_MODE)
+        return mode if mode in self.MODES else self.DEFAULT_MODE
 
     @property
     def log_directory(self) -> Path:
@@ -378,3 +395,45 @@ class ProjectConfig:
 
     def get_all(self) -> dict:
         return self._prefs
+
+
+class PX41Config(ProjectConfig):
+    """PX41_Explorer's configuration (#93): its own preferences file, so
+    its recent files, XROM libraries, window size and appearance are its
+    own, and its one mode."""
+
+    PREFS_FILE = Path.home() / ".px41_explorer.json"
+    MODES = (DeviceMode.PX41CX,)
+    DEFAULT_MODE = DeviceMode.PX41CX
+    DEFAULT_PREFS = {
+        **ProjectConfig.DEFAULT_PREFS,
+        "mode": DeviceMode.PX41CX.value,
+        # Empty: find the calculator by its USB ID (#94).
+        "serial_port": "",
+        # Set the clock with a loaded program after a flash (#99).
+        "set_clock_after_flash": True,
+    }
+
+    @property
+    def serial_port(self) -> str:
+        """The PX-41CX's port, or "" to find it by its USB ID (#94).
+
+        A file saved by PX41_Explorer before #94 holds DM41_Explorer's
+        default port, which #93 left in place; it was never chosen, so it
+        reads as "" rather than sending a transfer to a port that isn't
+        the calculator's."""
+        port = self._prefs.get("serial_port") or ""
+        return "" if port == ProjectConfig.DEFAULT_PREFS["serial_port"] else port
+
+    @serial_port.setter
+    def serial_port(self, value):
+        self._prefs["serial_port"] = value or ""
+
+    @property
+    def set_clock_after_flash(self) -> bool:
+        """Whether a flash ends by setting the calculator's clock (#99)."""
+        return bool(self._prefs.get("set_clock_after_flash", True))
+
+    @set_clock_after_flash.setter
+    def set_clock_after_flash(self, value):
+        self._prefs["set_clock_after_flash"] = bool(value)

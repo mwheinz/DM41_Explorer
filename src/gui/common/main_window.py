@@ -217,18 +217,20 @@ class MainWindow(ctk.CTk):
 
     A subclass sets APP_NAME (the window title and About box), LOG_BASENAME
     (the log file's name) and ABOUT_TEXT, and overrides the hooks below for
-    what its calculator adds."""
+    what its calculator adds. CONFIG_CLASS is its preferences: the file
+    they live in, and the modes the app offers (#93)."""
 
     APP_NAME: str
     LOG_BASENAME: str
     ABOUT_TEXT: str
+    CONFIG_CLASS = ProjectConfig
 
     def __init__(self):
         super().__init__()
 
         self._closing = False
 
-        self.config_store = ProjectConfig()
+        self.config_store = self.CONFIG_CLASS()
         try:
             self.config_store.load()
         except Exception as e:
@@ -244,7 +246,7 @@ class MainWindow(ctk.CTk):
 
         self.title(self.APP_NAME)
 
-        # The effective DM41L/DM41X mode: which calculator the app is
+        # The effective mode: which calculator the app is
         # working as. It starts from the saved preference, and an
         # auto-switch on load can move it for this session only without
         # writing the preference back (see ModeSwitcher.offer_switch_for_load).

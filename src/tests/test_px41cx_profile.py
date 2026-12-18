@@ -166,10 +166,9 @@ def test_every_mode_has_a_save_extension():
 
 def test_every_mode_has_a_preferences_hint():
     pytest.importorskip("customtkinter")
-    from gui.common.preferences_dialog import MODE_HINTS, MODE_VALUES
+    from gui.common.preferences_dialog import MODE_HINTS
 
     assert set(MODE_HINTS) == set(DeviceMode)
-    assert "PX-41CX" in MODE_VALUES
 
 
 # -- Which XROMs a PX-41CX has ------------------------------------------------

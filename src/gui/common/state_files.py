@@ -7,7 +7,9 @@ A DM41L `.dm41` state and a DM41X `.d41` state file are the same text
 format, so a file cannot say which model wrote it: a state is always
 opened with the app's current mode, and one too large for that mode is
 offered the DM41X mode instead (gui/common/device_mode.py). A PX-41CX `.px41`
-dump is a variant of the same format (#82).
+dump is a variant of the same format (#82). Only the app's own modes are
+ever offered (its config's MODES, #93): DM41_Explorer opens a `.px41` dump
+in DM41L or DM41X mode, and PX41_Explorer has no other mode to offer.
 """
 
 import logging
@@ -37,12 +39,28 @@ HEADER_BY_EXTENSION = {
     ".d41": "DM41",
     ".px41": "PX41",
 }
+# What Open offers: any state, or one model's.
 STATE_FILETYPES = [
     ("Memory state", ("*.dm41", "*.d41", "*.px41")),
     ("DM41 memory state", ("*.dm41", "*.d41")),
     ("PX-41CX memory dump", "*.px41"),
     ("All files", "*.*"),
 ]
+# What Save As offers: one entry per format, so each names one extension
+# (#94). The macOS save panel takes its format from the first entry, not
+# from defaultextension, so the file's own (or the mode's) comes first; a
+# shared "Memory state" entry first made every save there a .dm41.
+SAVE_FILETYPE_BY_EXTENSION = {
+    ".px41": ("PX-41CX memory dump", "*.px41"),
+    ".d41": ("DM41X memory state", "*.d41"),
+    ".dm41": ("DM41L memory state", "*.dm41"),
+}
+
+
+def save_filetypes(extension: str) -> list:
+    """Save As's file types, the one for `extension` first."""
+    first = SAVE_FILETYPE_BY_EXTENSION[extension]
+    return [first] + [t for t in SAVE_FILETYPE_BY_EXTENSION.values() if t != first]
 
 
 class StateFiles:
@@ -83,13 +101,13 @@ class StateFiles:
         # for a DM41L, .d41 for a DM41X, .px41 for a PX-41CX). Either way,
         # the extension the file ends up with decides its layout (_write).
         extension = (
-            source.suffix
-            if source and source.suffix in STATE_EXTENSIONS
+            source.suffix.lower()
+            if source and source.suffix.lower() in STATE_EXTENSIONS
             else DEFAULT_EXTENSION_BY_MODE[app.mode]
         )
         path = filedialog.asksaveasfilename(
             defaultextension=extension,
-            filetypes=STATE_FILETYPES,
+            filetypes=save_filetypes(extension),
         )
         if not path:
             return
@@ -180,11 +198,12 @@ class StateFiles:
         (or whether to prompt at all) differs by caller.
 
         A state is opened with the current mode's profile. If its header
-        says another mode's calculator wrote it (a PX-41CX dump, #82), the
-        user is offered that mode; declining opens it in the current one,
-        if it fits. If it does not fit the current model, the user is
-        offered a mode it fits -- the one that wrote it, else DM41X -- and
-        declining leaves the open state alone (see
+        says another mode's calculator wrote it (a PX-41CX dump, #82) and
+        the app has that mode, the user is offered it; declining opens it
+        in the current one, if it fits. If it does not fit the current
+        model, the user is offered a mode of the app's that it fits -- the
+        one that wrote it, else DM41X -- and declining leaves the open
+        state alone (see
         ModeSwitcher.offer_switch_for_load), so nothing is assigned here
         until that is settled."""
         app = self.app
@@ -197,19 +216,24 @@ class StateFiles:
 
         findings = evaluate_mode_switch(loaded, app.profile)
         written_by = DeviceMode.that_wrote(loaded.header)
+        offered = app.config_store.MODES
         target = None
         if (
-            written_by is not None
+            written_by in offered
             and written_by is not app.mode
             and not evaluate_mode_switch(loaded, written_by.profile)
         ):
             target = written_by
-        elif findings and not evaluate_mode_switch(loaded, DeviceMode.DM41X.profile):
+        elif (
+            findings
+            and DeviceMode.DM41X in offered
+            and not evaluate_mode_switch(loaded, DeviceMode.DM41X.profile)
+        ):
             target = DeviceMode.DM41X
         elif findings:
-            # It does not fit DM41X mode either -- an XM directory that
-            # cannot be read in any mode -- so offering that mode as the
-            # cure would be wrong (GitHub issue #68). It opens as it is,
+            # No mode the app offers fits it either -- an XM directory that
+            # cannot be read in any mode -- so offering one as the cure
+            # would be wrong (GitHub issue #68). It opens as it is,
             # as it would in DM41X mode, and the XM Files tab says why
             # the directory cannot be listed.
             logger.warning(
