@@ -10,8 +10,12 @@ only: reading firmware from the calculator and flashing it are step 6.
   XROM number and function count (module_title()); slots 0-5 are the
   HP-41CX's own ROMs and can't be changed.
 - Page and XROM clashes, in words.
-- Replace a user slot from a .ROM file (firmware_slot_dialog.py), empty
-  a whole module (every slot of its module group), export a slot's ROM.
+- Load a .mod file (module_dialog.py, #100): every page at once, placed
+  by its own page fields on the first free pages from 8 up, every field
+  open to change. Move a slot (Edit Placement, firmware_slot_dialog.py);
+  empty a whole module (every slot of its module group), or every user
+  slot. .ROM files are neither read nor written: a MOD file says how its
+  pages belong together, which a .ROM file doesn't (#100).
 - The four Info lines and the date language, disabled with the reason for
   versions that can't change them.
 - Save As only, after a list of what changed: the opened file is never
@@ -22,7 +26,6 @@ read-back) opens read-only.
 """
 
 import logging
-import re
 import platform
 from pathlib import Path
 from tkinter import filedialog, messagebox
@@ -40,24 +43,19 @@ from gui.common.tab_common import (
     style_treeview,
 )
 from gui.px41.firmware_slot_dialog import SlotDialog
+from gui.px41.module_dialog import ModuleDialog
 from memory.xrom_import import user_library_paths
 from memory.xrom_library import load_libraries
-from px41 import (
-    LANGUAGES,
-    FirmwareError,
-    info_line_text,
-    load_rom_file,
-    rom_file_bytes,
-)
-from px41.firmware import INFO_LINE_LENGTH, MODULE_PAGES, USER_SLOTS
+from px41 import LANGUAGES, FirmwareError, info_line_text
+from px41.firmware import INFO_LINE_LENGTH, USER_SLOTS
+from px41.mod_file import apply_placements, load_mod_file, place_module
 
 logger = logging.getLogger(__name__)
 
 WINDOW_WIDTH = 820
-HEX_TYPES = [("Firmware images", "*.hex"), ("All files", "*.*")]
-ROM_TYPES = [("ROM images", "*.rom *.ROM"), ("All files", "*.*")]
 # For saving: one pattern per type, as Save As in state_files.py (#94).
-ROM_SAVE_TYPES = [("ROM image", "*.rom"), ("All files", "*.*")]
+HEX_TYPES = [("Firmware images", "*.hex"), ("All files", "*.*")]
+MOD_TYPES = [("Module files", "*.mod *.MOD"), ("All files", "*.*")]
 
 
 def _ask_save_path(window, *, title, stem, extension, filetypes):
@@ -107,29 +105,6 @@ def module_title(slot, libraries) -> str:
             ):
                 return f"{library.title} (XROM {slot.xrom:02d})"
     return f"XROM {slot.xrom:02d}, {slot.function_count} functions, no library"
-
-
-def _first_free_page(slots) -> int:
-    """The first module page (8-F) none of `slots` uses, or 8 when every
-    one is taken: the user then picks the page to share, with its clash
-    shown (#98)."""
-    used = {s.page for s in slots}
-    return next((p for p in MODULE_PAGES if p not in used), MODULE_PAGES[0])
-
-
-def _first_free_group(slots) -> int:
-    """The lowest module group, from 1, that none of `slots` uses: a group
-    freed by emptying a module is used again (#98)."""
-    used = {s.module_group for s in slots}
-    return next(n for n in range(1, 256) if n not in used)
-
-
-def _module_key(name: str) -> str:
-    """A ROM file's or slot's name without a page suffix ("-1", "_2", "L",
-    "U"), cut to a slot name's 6 characters: the same for every page of a
-    module loaded from files named alike."""
-    base = re.sub(r"[-_ ]?(\d+|[LUlu])$", "", name.strip())
-    return base[:6].lower()
 
 
 class FirmwareWindow(ctk.CTkToplevel):
@@ -198,10 +173,10 @@ class FirmwareWindow(ctk.CTkToplevel):
 
         buttons = ctk.CTkFrame(self, fg_color="transparent")
         buttons.pack(padx=16, pady=(6, 0), fill="x")
-        self.replace_button = ctk.CTkButton(
-            buttons, text="Replace from .ROM File...", command=self.replace_slot
+        self.load_button = ctk.CTkButton(
+            buttons, text="Load Module...", command=self.load_module
         )
-        self.replace_button.pack(side="left")
+        self.load_button.pack(side="left")
         self.edit_button = ctk.CTkButton(
             buttons, text="Edit Placement...", command=self.edit_slot
         )
@@ -210,10 +185,10 @@ class FirmwareWindow(ctk.CTkToplevel):
             buttons, text="Empty Module", command=self.empty_module
         )
         self.empty_button.pack(side="left", padx=(8, 0))
-        self.export_button = ctk.CTkButton(
-            buttons, text="Export .ROM File...", command=self.export_slot
+        self.empty_all_button = ctk.CTkButton(
+            buttons, text="Empty All Modules...", command=self.empty_all
         )
-        self.export_button.pack(side="left", padx=(8, 0))
+        self.empty_all_button.pack(side="left", padx=(8, 0))
 
         self.clashes = ctk.CTkLabel(
             self,
@@ -399,7 +374,11 @@ class FirmwareWindow(ctk.CTkToplevel):
         slot = self._selected_slot()
         user = slot is not None and slot.index in USER_SLOTS
         editable = user and not self.read_only
-        self.replace_button.configure(state="normal" if editable else "disabled")
+        self.load_button.configure(state="disabled" if self.read_only else "normal")
+        any_filled = bool(self.group_members_all())
+        self.empty_all_button.configure(
+            state="normal" if any_filled and not self.read_only else "disabled"
+        )
         filled = user and not slot.empty
         self.empty_button.configure(
             state="normal" if editable and filled else "disabled"
@@ -407,7 +386,6 @@ class FirmwareWindow(ctk.CTkToplevel):
         self.edit_button.configure(
             state="normal" if editable and filled else "disabled"
         )
-        self.export_button.configure(state="normal" if filled else "disabled")
 
     # -- Changing -----------------------------------------------------------------
 
@@ -421,88 +399,53 @@ class FirmwareWindow(ctk.CTkToplevel):
             if s.index in USER_SLOTS and not s.empty and s.module_group == module_group
         ]
 
-    def replace_slot(self, rom_path=None):
-        slot = self._selected_slot()
-        if slot is None or slot.index not in USER_SLOTS or self.read_only:
+    def load_module(self, mod_path=None):
+        """Load Module... (#100): every page of a .mod file, in empty user
+        slots, placed by the file's own page fields on the first free
+        pages from 8 up. When no free pages fit, the dialog starts from
+        pages other modules use, says so, and the user picks."""
+        if self.read_only:
             return None
-        rom_path = rom_path or filedialog.askopenfilename(
-            parent=self, title="Choose a ROM Image", filetypes=ROM_TYPES
+        mod_path = mod_path or filedialog.askopenfilename(
+            parent=self, title="Choose a Module File", filetypes=MOD_TYPES
         )
-        if not rom_path:
+        if not mod_path:
             return None
+        note = ""
         try:
-            words = load_rom_file(rom_path)
+            module = load_mod_file(mod_path)
+            try:
+                placements = place_module(module, self.firmware)
+            except FirmwareError as e:
+                placements = place_module(module, self.firmware, free_only=False)
+                logger.info("%s placed over other modules: %s", mod_path, e)
+                note = (
+                    f"{e} These pages are shared with other modules: change "
+                    "them, or load it anyway and only one can be plugged in "
+                    "at a time."
+                )
         except (OSError, FirmwareError) as e:
-            logger.error("Could not read ROM file %s: %s", rom_path, e)
-            messagebox.showerror("Could Not Read ROM File", str(e), parent=self)
+            logger.error("Could not load module %s: %s", mod_path, e)
+            messagebox.showerror("Could Not Load Module", str(e), parent=self)
             return None
-        stem = Path(rom_path).stem
-        if slot.empty:
-            initial = self._new_slot_values(slot, words, stem)
-        else:
-            # A module left on page 6 or 7 by an older edit moves to a
-            # module page (#98).
-            others = [s for s in self.group_members_all() if s.index != slot.index]
-            initial = {
-                "page": slot.page
-                if slot.page in MODULE_PAGES
-                else _first_free_page(others),
-                "bank": slot.bank,
-                "bank_group": slot.bank_group,
-                "module_group": slot.module_group,
-                "name": stem[:6],
-            }
-        about = (
-            f"{Path(rom_path).name}: XROM {words[0]:02d}, {words[1]} functions. "
-            f"It replaces what slot {slot.index} holds now"
-            f"{f' ({slot.name.rstrip()})' if not slot.empty else ''}."
-        )
+        empty = [
+            s.index for s in self.firmware.slots if s.index in USER_SLOTS and s.empty
+        ]
 
-        def apply(values):
-            self.firmware.set_slot(slot.index, words, **values)
+        def apply(chosen):
+            apply_placements(self.firmware, chosen)
             logger.info(
-                "Firmware slot %d replaced from %s: %s", slot.index, rom_path, values
+                "Module %s loaded: %s",
+                mod_path,
+                [(p.slot, p.slot_values()) for p in chosen],
             )
 
-        dialog = SlotDialog(self, slot, about, initial, self.group_members, apply)
+        dialog = ModuleDialog(
+            self, module, Path(mod_path).name, placements, apply, empty, note
+        )
         self.wait_window(dialog)
         self._changed()
-        return dialog.values
-
-    def _new_slot_values(self, slot, words, stem):
-        """Starting values for a ROM going into an empty slot. The other
-        page of a module already loaded (#98) joins its module group, on
-        the page after it: one whose file name differs only by a page
-        suffix (navigation-1, navigation-2), or a page with no functions
-        and the same XROM number (an upper page). Otherwise the lowest free
-        group."""
-        others = [s for s in self.group_members_all() if s.index != slot.index]
-        key = _module_key(stem)
-        partner = next(
-            (
-                s
-                for s in reversed(others)
-                if _module_key(s.name) == key
-                or (words[1] == 0 and s.xrom == words[0] and s.xrom)
-            ),
-            None,
-        )
-        if partner is not None:
-            pages = [s.page for s in others if s.module_group == partner.module_group]
-            return {
-                "page": min(max(pages) + 1, MODULE_PAGES[-1]),
-                "bank": 1,
-                "bank_group": partner.bank_group,
-                "module_group": partner.module_group,
-                "name": stem[:6],
-            }
-        return {
-            "page": _first_free_page(others),
-            "bank": 1,
-            "bank_group": 0,
-            "module_group": _first_free_group(others),
-            "name": stem[:6],
-        }
+        return dialog.applied
 
     def edit_slot(self):
         """Edit Placement... (#98): changes a filled slot's page, bank, bank
@@ -512,11 +455,8 @@ class FirmwareWindow(ctk.CTkToplevel):
         if slot is None or slot.empty or slot.index not in USER_SLOTS or self.read_only:
             return None
         words = self.firmware.rom_words(slot.index)
-        others = [s for s in self.group_members_all() if s.index != slot.index]
         initial = {
-            "page": slot.page
-            if slot.page in MODULE_PAGES
-            else _first_free_page(others),
+            "page": slot.page,
             "bank": slot.bank,
             "bank_group": slot.bank_group,
             "module_group": slot.module_group,
@@ -563,27 +503,23 @@ class FirmwareWindow(ctk.CTkToplevel):
         self._changed()
         return True
 
-    def export_slot(self, path=None):
-        slot = self._selected_slot()
-        if slot is None or slot.empty or slot.index not in USER_SLOTS:
-            return None
-        path = path or _ask_save_path(
-            self,
-            title="Export ROM Image",
-            stem=slot.name.strip() or "slot",
-            extension=".rom",
-            filetypes=ROM_SAVE_TYPES,
+    def empty_all(self):
+        """Empty All Modules... (#100): every user slot, leaving only the
+        HP-41CX's own ROMs, to load modules into from the start."""
+        filled = self.group_members_all()
+        if not filled or self.read_only:
+            return False
+        question = (
+            f"Empty all {len(filled)} filled user slots?\n\n"
+            "Only the HP-41CX's own ROMs stay in the firmware. Nothing is "
+            "written until you save."
         )
-        if not path:
-            return None
-        try:
-            Path(path).write_bytes(rom_file_bytes(self.firmware.rom_words(slot.index)))
-        except OSError as e:
-            logger.error("Could not export slot %d to %s: %s", slot.index, path, e)
-            messagebox.showerror("Could Not Export ROM", str(e), parent=self)
-            return None
-        logger.info("Firmware slot %d exported to %s", slot.index, path)
-        return path
+        if not ask_yes_no(self, "Empty All Modules", question):
+            return False
+        self.firmware.clear_user_slots()
+        logger.info("Firmware user slots emptied: %s", [s.index for s in filled])
+        self._changed()
+        return True
 
     def _on_info_changed(self, number):
         if self.read_only or not self.firmware.can_set_info_lines:

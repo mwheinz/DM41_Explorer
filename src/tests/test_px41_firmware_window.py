@@ -16,9 +16,11 @@ from gui.px41 import firmware_window
 from gui.px41.app import PX41ExplorerApp
 from gui.px41.firmware_menu import OPEN_LABEL
 from gui.px41.firmware_slot_dialog import SlotDialog
-from px41 import Firmware, rom_file_bytes
+from px41 import Firmware
 from px41 import firmware as fw
-from tests.px41_images import image, rom
+from gui.px41.module_dialog import ModuleDialog
+from px41.mod_file import LOWER, UPPER, place_module, read_mod_file
+from tests.px41_images import image, mod_file
 
 
 @pytest.fixture(scope="module")
@@ -132,9 +134,9 @@ def test_a_damaged_image_opens_read_only(app, tmp_path):
     assert "Slot 17 isn't a valid table entry." in window._problems.cget("text")
     assert window.save_button.cget("state") == "disabled"
     _select(window, 9)
-    assert window.replace_button.cget("state") == "disabled"
+    assert window.load_button.cget("state") == "disabled"
     assert window.empty_button.cget("state") == "disabled"
-    assert window.export_button.cget("state") == "normal"
+    assert window.empty_all_button.cget("state") == "disabled"
     assert all(e.cget("state") == "disabled" for e in window.info_entries)
 
 
@@ -159,101 +161,30 @@ def test_clashes_are_explained(app, tmp_path):
 
 
 @pytest.mark.parametrize(
-    "index, replace, empty, export",
+    "index, state",
     [
-        (None, "disabled", "disabled", "disabled"),
-        (3, "disabled", "disabled", "disabled"),  # an HP-41CX ROM
-        (9, "normal", "normal", "normal"),
-        (10, "normal", "disabled", "disabled"),  # empty
+        (None, "disabled"),
+        (3, "disabled"),  # an HP-41CX ROM
+        (9, "normal"),
+        (10, "disabled"),  # empty
     ],
 )
-def test_slot_buttons_follow_the_selection(
-    app, tmp_path, index, replace, empty, export
-):
+def test_slot_buttons_follow_the_selection(app, tmp_path, index, state):
     window = _open(app, tmp_path)
     if index is not None:
         _select(window, index)
-    assert window.replace_button.cget("state") == replace
-    assert window.empty_button.cget("state") == empty
-    assert window.export_button.cget("state") == export
+    assert window.empty_button.cget("state") == state
+    assert window.edit_button.cget("state") == state
+    assert window.load_button.cget("state") == "normal"
+    assert window.empty_all_button.cget("state") == "normal"
 
 
-def test_replace_a_slot_from_a_rom_file(app, tmp_path, monkeypatch):
+def test_there_is_no_rom_file_import_or_export(app, tmp_path):
+    """#100: .ROM files are gone from the window; MOD files say how a
+    module's pages belong together."""
     window = _open(app, tmp_path)
-    words = rom(4, 35, seed=5)
-    rom_path = tmp_path / "Financ.rom"
-    rom_path.write_bytes(rom_file_bytes(words))
-    seen = {}
-
-    def fake_dialog(master, slot, about, initial, group_members, apply):
-        seen.update(slot=slot.index, about=about, initial=initial)
-        apply({**initial, "page": 0xC})
-        return mock.Mock(values=initial)
-
-    monkeypatch.setattr(firmware_window, "SlotDialog", fake_dialog)
-    monkeypatch.setattr(window, "wait_window", lambda dialog: None)
-    _select(window, 10)
-    window.replace_slot(rom_path)
-
-    assert seen["about"].startswith("Financ.rom: XROM 04, 35 functions.")
-    assert seen["initial"]["name"] == "Financ"
-    # The stock groups are 1, 2, 5, 7 and 8: the lowest free one.
-    assert seen["initial"]["module_group"] == 3, "a group of its own"
-    assert window.firmware.rom_words(10) == words
-    assert _row(window, 10)[1] == "C"
-    assert window.modified and window.title().endswith(" * - Firmware")
-
-
-def _replace(window, monkeypatch, index, rom_path, page=None):
-    """Replace on slot `index` from `rom_path`, accepting the dialog's
-    starting values (with `page`, if given). Returns those values."""
-    seen = {}
-
-    def fake_dialog(master, slot, about, initial, group_members, apply):
-        seen.update(initial)
-        apply({**initial, **({"page": page} if page is not None else {})})
-        return mock.Mock(values=initial)
-
-    monkeypatch.setattr(firmware_window, "SlotDialog", fake_dialog)
-    monkeypatch.setattr(window, "wait_window", lambda dialog: None)
-    _select(window, index)
-    window.replace_slot(rom_path)
-    return seen
-
-
-def test_the_other_page_of_a_module_joins_its_group(app, tmp_path, monkeypatch):
-    """#98: the second page of a two-page module started a group of its
-    own, so the calculator didn't plug the pages in together."""
-    window = _open(app, tmp_path)
-    lower, upper = tmp_path / "navigation-1.rom", tmp_path / "navigation-2.rom"
-    lower.write_bytes(rom_file_bytes(rom(14, 62, seed=1)))
-    upper.write_bytes(rom_file_bytes(rom(30, 5, seed=2)))
-    first = _replace(window, monkeypatch, 10, lower, page=0xC)
-    assert first["module_group"] == 3, "a new module: a group of its own"
-    second = _replace(window, monkeypatch, 11, upper)
-    assert second["module_group"] == 3, "named alike: the same module"
-    assert second["page"] == 0xD, "the page after the first"
-
-
-def test_an_upper_page_with_no_functions_joins_its_group(app, tmp_path, monkeypatch):
-    window = _open(app, tmp_path)
-    lower, upper = tmp_path / "NavL.rom", tmp_path / "Other.rom"
-    lower.write_bytes(rom_file_bytes(rom(14, 62, seed=1)))
-    upper.write_bytes(rom_file_bytes(rom(14, 0, seed=2)))
-    _replace(window, monkeypatch, 10, lower, page=0xC)
-    second = _replace(window, monkeypatch, 11, upper)
-    assert (second["module_group"], second["page"]) == (3, 0xD)
-
-
-def test_an_unrelated_module_gets_a_group_of_its_own(app, tmp_path, monkeypatch):
-    window = _open(app, tmp_path)
-    first, other = tmp_path / "ppc-1.rom", tmp_path / "41z-1.rom"
-    first.write_bytes(rom_file_bytes(rom(10, 64, seed=1)))
-    other.write_bytes(rom_file_bytes(rom(1, 64, seed=2)))
-    _replace(window, monkeypatch, 10, first, page=0xC)
-    second = _replace(window, monkeypatch, 11, other)
-    # Pages C, E and F are free in the stock layout; C went to the first.
-    assert second["module_group"] == 4 and second["page"] == 0xE
+    assert not hasattr(window, "replace_slot")
+    assert not hasattr(window, "export_slot")
 
 
 def test_save_dialogs_never_double_the_extension(app, tmp_path, monkeypatch, ask):
@@ -268,34 +199,17 @@ def test_save_dialogs_never_double_the_extension(app, tmp_path, monkeypatch, ask
         return str(tmp_path / name)
 
     monkeypatch.setattr(firmware_window.filedialog, "asksaveasfilename", fake_save)
-    _select(window, 9)
-    exported = window.export_slot()
-    assert asked[0]["initialfile"] == "Math1D", "offered without .rom"
-    assert asked[0]["filetypes"][0] == ("ROM image", "*.rom")
-    assert Path(exported).name == "Math1D.rom"
     window.info_vars[1].set("Owner: someone")
     saved = window.save_as()
-    assert asked[1]["initialfile"] == "stock-custom"
+    assert asked[0]["initialfile"] == "stock-custom", "offered without .hex"
     assert Path(saved).name == "stock-custom.hex"
 
 
-def test_an_emptied_module_group_is_used_again(app, tmp_path, monkeypatch, ask):
-    """#98: replacing Advantage (group 1) gave the new module group 9,
-    leaving group 1 unused."""
-    window = _open(app, tmp_path)
-    _select(window, 6)
-    window.empty_module()
-    aviation = tmp_path / "AVIATION.rom"
-    aviation.write_bytes(rom_file_bytes(rom(19, 22, seed=3)))
-    seen = _replace(window, monkeypatch, 6, aviation, page=0x8)
-    assert seen["module_group"] == 1
-
-
-def test_the_slot_dialog_offers_only_module_pages(app):
-    """#98: PPC on pages 6 and 7 hung CAT 2; modules go on 8-F."""
+def test_the_slot_dialog_offers_every_page_but_the_hp41cx_s(app):
+    """#100: 4, 6 and 7 are offered again, so they can be tried."""
     from gui.px41.firmware_slot_dialog import PAGES
 
-    assert PAGES == ["8", "9", "A", "B", "C", "D", "E", "F"]
+    assert PAGES == ["4", "6", "7", "8", "9", "A", "B", "C", "D", "E", "F"]
 
 
 def test_edit_placement_keeps_the_rom(app, tmp_path, monkeypatch):
@@ -330,17 +244,6 @@ def test_edit_placement_needs_a_filled_user_slot(app, tmp_path):
     assert window.edit_button.cget("state") == "disabled"
 
 
-def test_a_bad_rom_file_is_refused(app, tmp_path):
-    window = _open(app, tmp_path)
-    bad = tmp_path / "bad.rom"
-    bad.write_bytes(b"\x00" * 10)
-    _select(window, 10)
-    with mock.patch("gui.px41.firmware_window.messagebox.showerror") as error:
-        assert window.replace_slot(bad) is None
-    assert "8192 bytes" in error.call_args.args[1]
-    assert not window.modified
-
-
 def test_empty_a_whole_module(app, tmp_path, ask):
     """Advantage is three slots in module group 1 (#87, 7.5)."""
     window = _open(app, tmp_path)
@@ -359,11 +262,21 @@ def test_emptying_can_be_declined(app, tmp_path, ask):
     assert not window.modified
 
 
-def test_export_a_slot_rom(app, tmp_path):
+def test_empty_all_modules(app, tmp_path, ask):
     window = _open(app, tmp_path)
-    _select(window, 12)
-    path = window.export_slot(tmp_path / "zen.rom")
-    assert path.read_bytes() == rom_file_bytes(window.firmware.rom_words(12))
+    assert window.empty_all()
+    assert "Empty all 7 filled user slots?" in ask.call_args.args[2]
+    assert all(s.empty for s in window.firmware.slots[6:])
+    assert not any(s.empty for s in window.firmware.slots[:6])
+    assert window.modified
+    assert window.empty_all_button.cget("state") == "disabled"
+
+
+def test_emptying_all_can_be_declined(app, tmp_path, ask):
+    ask.return_value = False
+    window = _open(app, tmp_path)
+    assert not window.empty_all()
+    assert not window.modified
 
 
 # -- The slot dialog --------------------------------------------------------------
@@ -380,6 +293,34 @@ def _dialog(app, apply, module_group=2):
     }
     members = lambda g: [s for s in firmware.slots if s.module_group == g]  # noqa: E731
     return SlotDialog(app, firmware.slot(9), "about", initial, members, apply)
+
+
+def test_the_slot_dialog_warns_when_a_module_moves_to_page_4(app):
+    dialog = _dialog(app, apply=mock.Mock())
+    try:
+        assert dialog._page_warning.cget("text") == ""
+        dialog.page.set("4")
+        assert dialog._page_warning.cget("text").startswith("Math1D on page 4")
+    finally:
+        dialog.destroy()
+
+
+def test_the_slot_dialog_does_not_warn_for_a_module_already_on_page_4(app):
+    firmware = image()
+    initial = {
+        "page": 4,
+        "bank": 1,
+        "bank_group": 0,
+        "module_group": 9,
+        "name": "LIBRAR",
+    }
+    dialog = SlotDialog(
+        app, firmware.slot(10), "about", initial, lambda g: [], mock.Mock()
+    )
+    try:
+        assert dialog._page_warning.cget("text") == ""
+    finally:
+        dialog.destroy()
 
 
 def test_the_slot_dialog_names_the_rest_of_the_module(app):
@@ -420,6 +361,153 @@ def test_the_slot_dialog_shows_a_refusal_and_stays_open(app):
         dialog._on_replace()
         assert "whole numbers" in dialog._error.cget("text")
         assert dialog.winfo_exists()
+    finally:
+        dialog.destroy()
+
+
+# -- MOD files (#100) -------------------------------------------------------------
+
+TWO_PAGES = [("NavL-1B", LOWER, 1, 1, 0, None), ("NavU-1B", UPPER, 1, 1, 0, None)]
+
+
+def _mod(tmp_path, pages, name="navigation.mod", **kwargs):
+    path = tmp_path / name
+    path.write_bytes(mod_file("Navigation Pac", pages, **kwargs))
+    return path
+
+
+def test_load_module_places_every_page(app, tmp_path, monkeypatch):
+    window = _open(app, tmp_path)
+    seen = {}
+
+    def fake_dialog(master, module, file_name, placements, apply, slots, note):
+        seen.update(
+            title=module.title,
+            file_name=file_name,
+            placements=placements,
+            slots=slots,
+            note=note,
+        )
+        apply(placements)
+        return mock.Mock(applied=placements)
+
+    monkeypatch.setattr(firmware_window, "ModuleDialog", fake_dialog)
+    monkeypatch.setattr(window, "wait_window", lambda dialog: None)
+    window.load_module(_mod(tmp_path, TWO_PAGES))
+
+    assert (seen["title"], seen["file_name"]) == ("Navigation Pac", "navigation.mod")
+    assert [(p.slot, p.page) for p in seen["placements"]] == [(10, 0xE), (11, 0xF)]
+    assert seen["slots"] == [10, 11, 13, 14, 17] and seen["note"] == ""
+    assert [_row(window, i)[1] for i in (10, 11)] == ["E", "F"]
+    assert window.firmware.slot(10).module_group == 3
+    assert window.modified
+
+
+def test_a_module_with_no_free_pages_still_opens_the_dialog(app, tmp_path, monkeypatch):
+    """#100: the user picks the pages, rather than being refused."""
+    window = _open(app, tmp_path)
+    three = [(str(n), 0x6F, 1, 1, 0, None) for n in range(3)]  # in order
+    seen = {}
+
+    def fake_dialog(master, module, file_name, placements, apply, slots, note):
+        seen.update(placements=placements, note=note)
+        return mock.Mock(applied=None)
+
+    monkeypatch.setattr(firmware_window, "ModuleDialog", fake_dialog)
+    monkeypatch.setattr(window, "wait_window", lambda dialog: None)
+    assert window.load_module(_mod(tmp_path, three)) is None
+    assert [p.page for p in seen["placements"]] == [0xC, 0xD, 0xE]
+    assert "3 free pages in a row" in seen["note"]
+    assert not window.modified
+
+
+def test_a_module_the_px41cx_cannot_hold_is_refused(app, tmp_path):
+    window = _open(app, tmp_path)
+    printer = _mod(tmp_path, [("P", 6, 0, 1, 0, None)], "printer.mod", hardware=1)
+    with mock.patch("gui.px41.firmware_window.messagebox.showerror") as error:
+        assert window.load_module(printer) is None
+    assert "printer" in error.call_args.args[1]
+    assert not window.modified
+
+
+def _module_dialog(app, tmp_path, apply, note=""):
+    firmware = image()
+    module = read_mod_file(mod_file("Navigation Pac", TWO_PAGES))
+    placements = place_module(module, firmware)
+    slots = [10, 11, 13, 14, 17]
+    return ModuleDialog(app, module, "navigation.mod", placements, apply, slots, note)
+
+
+def test_the_module_dialog_loads_what_was_chosen(app, tmp_path):
+    """#100: every field can be changed, page 6 included."""
+    apply = mock.Mock()
+    dialog = _module_dialog(app, tmp_path, apply)
+    assert [v["page"].get() for v in dialog.rows] == ["E", "F"]
+    first = dialog.rows[0]
+    first["slot"].set("13")
+    first["page"].set("6")
+    first["bank"].set("2")
+    first["bank_group"].set("4")
+    first["module_group"].set("9")
+    first["name"].set("Nav")
+    dialog._on_load()
+    chosen = apply.call_args.args[0]
+    assert (chosen[0].slot, chosen[0].page, chosen[0].bank) == (13, 0x6, 2)
+    assert (chosen[0].bank_group, chosen[0].module_group, chosen[0].name) == (
+        4,
+        9,
+        "Nav",
+    )
+    assert (chosen[1].slot, chosen[1].page) == (11, 0xF)
+    assert not dialog.winfo_exists()
+
+
+def test_the_module_dialog_warns_about_page_4(app, tmp_path):
+    """#100: Math on page 4 never showed up in CAT 2."""
+    dialog = _module_dialog(app, tmp_path, mock.Mock())
+    try:
+        assert dialog._page_warning.cget("text") == ""
+        dialog.rows[1]["page"].set("4")
+        assert dialog._page_warning.cget("text").startswith("NavU1B on page 4")
+        dialog.rows[1]["page"].set("6")
+        assert dialog._page_warning.cget("text") == ""
+    finally:
+        dialog.destroy()
+
+
+def test_a_page_written_for_page_4_gets_no_warning(app, tmp_path):
+    firmware = image()
+    firmware.clear_user_slots()
+    module = read_mod_file(mod_file("OS4", [("OS4", 4, 0, 1, 1, None)]))
+    placements = place_module(module, firmware)
+    dialog = ModuleDialog(app, module, "os4.mod", placements, mock.Mock(), [6])
+    try:
+        assert dialog.rows[0]["page"].get() == "4"
+        assert dialog._page_warning.cget("text") == ""
+    finally:
+        dialog.destroy()
+
+
+def test_the_module_dialog_explains_a_bad_group(app, tmp_path):
+    dialog = _module_dialog(app, tmp_path, mock.Mock(), note="Shared pages.")
+    try:
+        assert dialog._note.cget("text") == "Shared pages."
+        dialog.rows[0]["bank_group"].set("x")
+        dialog._on_load()
+        assert "whole numbers" in dialog._error.cget("text")
+        assert dialog.winfo_exists()
+    finally:
+        dialog.destroy()
+
+
+def test_the_module_dialog_shows_a_refusal_and_stays_open(app, tmp_path):
+    from px41 import FirmwareError
+
+    dialog = _module_dialog(app, tmp_path, mock.Mock(side_effect=FirmwareError("No.")))
+    try:
+        dialog._on_load()
+        assert dialog._error.cget("text") == "No."
+        assert dialog.applied is None and dialog.winfo_exists()
     finally:
         dialog.destroy()
 

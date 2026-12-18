@@ -48,10 +48,16 @@ SYSTEM_SLOTS = range(0, 6)
 USER_SLOTS = range(6, 18)
 # Pages the HP-41CX's own ROMs use: a user module may not go there.
 SYSTEM_PAGES = (0, 1, 2, 3, 5)
-# Where a module may go: the HP-41's plug-in ports. Page 4 is for service
-# ROMs, 6 the printer and 7 HP-IL; the PPC ROM on pages 6 and 7 hung CAT 2
-# (#98).
+# Where a module goes unless the user says otherwise: the HP-41's plug-in
+# ports. Pages 4, 6 and 7 (service ROMs, printer, HP-IL) may be chosen by
+# hand (USER_PAGES). Tested on a PX-41CX (#100): a module works on 6 and 7,
+# except the PPC ROM, which crashes CAT 2 there (it works on 8-F). Page 4
+# has no function table, so the OS never finds an ordinary module's
+# functions there; modules written for it (Library#4, OS4 with its two
+# banks, HP's service ROM) do run there.
 MODULE_PAGES = tuple(range(0x8, 0x10))
+USER_PAGES = tuple(p for p in range(0x10) if p not in SYSTEM_PAGES)
+SERVICE_PAGE = 4
 # (page, bank) of system slots 0-5 in every release (XNUT0-2, CXFUN0,
 # TIMER, CXFUN1).
 SYSTEM_LAYOUT = ((0, 1), (1, 1), (2, 1), (3, 1), (5, 1), (5, 2))
@@ -196,6 +202,20 @@ def unpack_rom(packed) -> list:
         ((packed[ROM_WORDS + i // 4] >> (2 * (i % 4))) & 3) << 8 | packed[i]
         for i in range(ROM_WORDS)
     ]
+
+
+def page_warning(page: int, names) -> str:
+    """Why `names` (slot or page names) may not work on `page`: empty
+    unless it is page 4, where an ordinary module's functions are never
+    found (#100). Callers leave out pages written for page 4."""
+    names = list(names)
+    if page != SERVICE_PAGE or not names:
+        return ""
+    return (
+        f"{', '.join(names)} on page 4: the HP-41 never looks for functions "
+        "on page 4, so a module's functions there won't be found. Page 4 is "
+        "for modules written for it, such as OS4 and Library#4."
+    )
 
 
 def read_rom_file(data: bytes) -> list:
@@ -381,11 +401,6 @@ class Firmware:
             raise FirmwareError(
                 f"Page {page:X} holds the HP-41CX's own ROMs; a module can't go there."
             )
-        if page not in MODULE_PAGES:
-            raise FirmwareError(
-                f"Page {page:X} is kept for the HP-41's own peripherals (4 "
-                "service, 6 printer, 7 HP-IL); a module goes on pages 8-F."
-            )
         if not 1 <= bank <= 4:
             raise FirmwareError(f"There is no bank {bank}: banks are 1-4.")
         if not 0 <= bank_group < EMPTY or not 0 <= module_group < EMPTY:
@@ -413,6 +428,12 @@ class Firmware:
             raise FirmwareError(f"Slot {index} isn't a user slot (6-17).")
         self._put(SLOT_TABLE + SLOT_ENTRY * index, bytes([EMPTY]) * SLOT_ENTRY)
         self._put(SLOT_NAMES + (NAME_LENGTH + 1) * index, self._name_bytes(EMPTY_NAME))
+
+    def clear_user_slots(self):
+        """Empties every user slot (6-17), as clear_slot() does: the
+        firmware then holds only the HP-41CX's own ROMs (#100)."""
+        for index in USER_SLOTS:
+            self.clear_slot(index)
 
     @staticmethod
     def _name_bytes(name: str) -> bytes:

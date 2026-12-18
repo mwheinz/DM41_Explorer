@@ -1,11 +1,11 @@
 """
-The Firmware window's Replace from .ROM File dialog (GitHub issue #97):
-where a module's ROM image goes in the PX-41CX's memory map.
+The Firmware window's Edit Placement dialog (GitHub issues #97, #98):
+where a slot's ROM image goes in the PX-41CX's memory map.
 
 A slot maps one 4K ROM image to a page and bank. A module of several pages
 (Advantage, PPC) shares one module group, so the calculator plugs in and
 ejects its pages as one; the dialog names the other slots in the group
-chosen, so replacing one page of such a module doesn't come as a surprise.
+chosen, so moving one page of such a module doesn't come as a surprise.
 
 The dialog doesn't touch the firmware itself: `apply(values)` does, and
 raises px41.FirmwareError for a mapping the firmware refuses, which the
@@ -20,13 +20,14 @@ import customtkinter as ctk
 from gui.common.contrast import SECONDARY_TEXT, WARNING_TEXT
 from gui.common.dialog_common import build_dialog_button_row, fit_dialog, scaled
 from px41 import FirmwareError
-from px41.firmware import MODULE_PAGES, NAME_LENGTH
+from px41.firmware import NAME_LENGTH, SERVICE_PAGE, USER_PAGES, page_warning
 
 logger = logging.getLogger(__name__)
 
 DIALOG_WIDTH = 460
-# Pages a user module can use: 4 and 6-F.
-PAGES = [f"{p:X}" for p in MODULE_PAGES]
+# Pages a user module can use: 4 and 6-F. Load Module starts from 8 up
+# (#98), but 4, 6 and 7 are offered so they can be tried (#100).
+PAGES = [f"{p:X}" for p in USER_PAGES]
 BANKS = ["1", "2", "3", "4"]
 
 
@@ -36,11 +37,10 @@ class SlotDialog(ctk.CTkToplevel):
     bank_group, module_group, name); `group_members(module_group)` names
     the other slots in a module group; `apply(values)` makes the change.
     `values` is the dict apply() was given, once it succeeded. `action`
-    names what the dialog does: "Replace" (a new ROM) or "Move" (Edit
-    Placement, #98)."""
+    names what the dialog does, on its title and button."""
 
     def __init__(
-        self, master, slot, about, initial, group_members, apply, action="Replace"
+        self, master, slot, about, initial, group_members, apply, action="Move"
     ):
         super().__init__(master)
         self.values = None
@@ -87,6 +87,19 @@ class SlotDialog(ctk.CTkToplevel):
             wraplength=scaled(DIALOG_WIDTH - 40),
         )
         self._group_note.pack(padx=20, pady=(8, 0), anchor="w")
+        # A slot already on page 4 holds a module written for it, most
+        # likely: warn only when one is moved there (#100).
+        self._started_on_4 = initial["page"] == SERVICE_PAGE
+        self._page_warning = ctk.CTkLabel(
+            self,
+            text="",
+            justify="left",
+            text_color=WARNING_TEXT,
+            wraplength=scaled(DIALOG_WIDTH - 40),
+        )
+        self._page_warning.pack(padx=20, anchor="w")
+        self.page.trace_add("write", lambda *_: self._warn_page())
+        self._warn_page()
         self._error = ctk.CTkLabel(
             self,
             text="",
@@ -109,6 +122,13 @@ class SlotDialog(ctk.CTkToplevel):
         self.protocol("WM_DELETE_WINDOW", self.destroy)
         fit_dialog(self, DIALOG_WIDTH)
         self.grab_set()
+
+    def _warn_page(self):
+        moved_to_4 = self.page.get() == f"{SERVICE_PAGE:X}" and not self._started_on_4
+        name = self.name.get().strip() or f"Slot {self._slot.index}"
+        self._page_warning.configure(
+            text=page_warning(SERVICE_PAGE, [name] if moved_to_4 else [])
+        )
 
     def _describe_group(self):
         try:

@@ -63,3 +63,28 @@ def image(version="0.905", language="English", info=True, built=True):
     data[0xF98B : 0xF98B + len(dates)] = dates
     data[0x4000 : 0x4000 + len(fw.FONTS["normal"])] = fw.FONTS["normal"]
     return Firmware(data)
+
+
+def mod_file(title, pages, hardware=0, page_count=None):
+    """A MOD1 module file (#100). `pages` are (name, placement, page group,
+    bank, bank group, words) and an optional RAM flag; words default to a
+    ROM whose seed is the page's position."""
+    from px41 import mod_file as mf
+
+    header = bytearray(mf.HEADER_SIZE)
+    header[: len(mf.MAGIC)] = mf.MAGIC
+    header[mf.TITLE_AT : mf.TITLE_AT + len(title)] = title.encode("latin-1")
+    header[mf.HARDWARE_AT] = hardware
+    header[mf.PAGE_COUNT_AT] = len(pages) if page_count is None else page_count
+    data = bytes(header)
+    for n, spec in enumerate(pages):
+        name, placement, page_group, bank, bank_group, words, *ram = spec
+        record = bytearray(mf.PAGE_SIZE)
+        record[: len(name)] = name.encode("latin-1")
+        record[mf.FIELDS_AT : mf.FIELDS_AT + 5] = bytes(
+            [placement, page_group, bank, bank_group, 1 if ram and ram[0] else 0]
+        )
+        words = words or rom(20 + n, 10, seed=n)
+        record[mf.IMAGE_AT : mf.IMAGE_AT + mf.PACKED_SIZE] = mf.pack_mod_image(words)
+        data += bytes(record)
+    return data

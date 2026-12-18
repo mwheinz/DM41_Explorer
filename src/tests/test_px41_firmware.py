@@ -419,8 +419,25 @@ def test_an_empty_info_line_is_blank():
 
 
 @pytest.mark.parametrize("page", [4, 6, 7])
-def test_modules_go_only_on_pages_8_to_f(page):
-    """#98: the HP-41 keeps pages 4, 6 and 7 for its own peripherals."""
+def test_a_module_may_go_on_pages_4_6_and_7(page):
+    """#100: whether pages 4, 6 and 7 work for a module is being tested
+    on the calculator, so the user may choose them."""
     firmware = image()
-    with pytest.raises(FirmwareError, match="pages 8-F"):
-        firmware.set_slot(13, rom(30, 5), page=page, module_group=20, name="Test")
+    firmware.set_slot(13, rom(30, 5), page=page, module_group=20, name="Test")
+    assert firmware.slot(13).page == page
+
+
+def test_page_4_gets_a_warning_and_other_pages_none():
+    """#100: an ordinary module's functions are never found on page 4."""
+    assert "won't be found" in fw.page_warning(4, ["Math1D"])
+    assert fw.page_warning(4, ["Math1D"]).startswith("Math1D on page 4")
+    assert fw.page_warning(4, []) == ""
+    assert fw.page_warning(6, ["Math1D"]) == ""
+
+
+def test_every_user_slot_can_be_emptied():
+    firmware = image()
+    firmware.clear_user_slots()
+    assert all(s.empty for s in firmware.slots[6:])
+    assert not any(s.empty for s in firmware.slots[:6])
+    assert firmware.problems() == []
