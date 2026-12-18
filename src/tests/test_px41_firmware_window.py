@@ -158,7 +158,7 @@ def test_modules_are_named_from_the_xrom_libraries(app, tmp_path):
 def test_clashes_are_explained(app, tmp_path):
     text = _open(app, tmp_path).clashes.cget("text")
     assert "Math1D and Circui both use page A: only one of them" in text
-    assert "Zenrom and Standa share XROM 05" in text
+    assert "Zenrom and Standa both use XROM 05: only one of them" in text
 
 
 @pytest.mark.parametrize(

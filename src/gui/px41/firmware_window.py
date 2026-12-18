@@ -451,10 +451,10 @@ class FirmwareWindow(ctk.CTkToplevel):
                 "be plugged in at a time."
             )
         for xrom, indexes in fw.xrom_clashes().items():
-            lines.append(
-                f"{_join([names[i] for i in indexes])} share XROM {xrom:02d}: "
-                "plugged in together, the calculator can't tell their "
-                "functions apart."
+            lines.append(  # worded like the page clash (#111)
+                f"{_join([names[i] for i in indexes])} "
+                f"{'both' if len(indexes) == 2 else 'all'} use XROM {xrom:02d}: "
+                "only one of them can be plugged in at a time."
             )
         return "\n".join(lines) or "No clashes between modules."
 

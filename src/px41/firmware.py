@@ -455,8 +455,9 @@ class Firmware:
 
     def xrom_clashes(self) -> dict:
         """{xrom: [slot indexes]} for user modules in different module groups
-        with the same XROM number: plugged in together, the calculator
-        can't tell their functions apart. Stock firmware has two."""
+        with the same XROM number: like a page clash, the calculator lets
+        only one of them be plugged in at a time (#111). Stock firmware has
+        two."""
         return self._clashes(lambda s: s.xrom if s.xrom else None)
 
     def _clashes(self, key) -> dict:
