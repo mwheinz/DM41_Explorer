@@ -372,6 +372,7 @@ def test_a_flash_goes_on_to_set_the_clock(app, calculator, clock_step):
     dialog = app.flash.start(_edited(), "edited.hex")
     assert dialog.option
     _press(app, dialog, "Continue")
+    assert dialog._option_box.cget("state") == "disabled", "locked (#109)"
     _wait_for(app, lambda: _primary(dialog) == "Send" and not dialog._busy)
     assert "choose COM, then LOAD" in dialog._steps.cget("text")
     assert bytes(calculator.flash) == bytes(_edited().data)

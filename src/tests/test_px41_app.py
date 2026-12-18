@@ -387,6 +387,7 @@ def test_send_state_sends_a_px41_dump_and_checks_it(app, fake_link):
     expected = load_text(app.memory)
     fake_link.dumps = [expected]  # the calculator holds what was sent
     dialog = _send(app)
+    assert dialog._option_box.cget("state") == "disabled", "locked (#109)"
     _wait_for(app, lambda: dialog._cancel_button.cget("text") == "Close")
 
     assert fake_link.calls[0] == ("send_load", expected)

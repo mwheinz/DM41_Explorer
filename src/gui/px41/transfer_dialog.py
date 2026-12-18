@@ -40,7 +40,8 @@ class TransferDialog(ctk.CTkToplevel):
     is a button that starts the work (Send); without one the caller starts
     it at once with run() (Get, which must be listening before DUMP is
     pressed). `option_text`, if given, is a checkbox, ticked to start with unless
-    `option_value` is False; `option` reads it."""
+    `option_value` is False; `option` reads it. It is locked once the work
+    starts, since callers read it only at the end (#109)."""
 
     def __init__(
         self,
@@ -89,10 +90,12 @@ class TransferDialog(ctk.CTkToplevel):
         self._status.pack(padx=20, pady=(0, 8), anchor="w")
 
         self._option_var = ctk.BooleanVar(value=bool(option_value))
+        self._option_box = None
         if option_text:
-            ctk.CTkCheckBox(self, text=option_text, variable=self._option_var).pack(
-                padx=20, pady=(4, 8), anchor="w"
+            self._option_box = ctk.CTkCheckBox(
+                self, text=option_text, variable=self._option_var
             )
+            self._option_box.pack(padx=20, pady=(4, 8), anchor="w")
 
         row = ctk.CTkFrame(self, fg_color="transparent")
         row.pack(padx=20, pady=(12, 20), fill="x")
@@ -178,6 +181,8 @@ class TransferDialog(ctk.CTkToplevel):
         self.error = None
         if self._primary is not None:
             self._primary.configure(state="disabled")
+        if self._option_box is not None:
+            self._option_box.configure(state="disabled")  # #109
         self.set_status(status)
 
         def worker():
