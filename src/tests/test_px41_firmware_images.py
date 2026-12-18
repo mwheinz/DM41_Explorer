@@ -7,6 +7,8 @@ px41cx-utility to compare with (decision 2 in #87):
     pytest -m px41_firmware --px41-firmware-dir=DIR \\
         --px41-utility=path/to/px41cx_utility.py --px41-utility-python=PY
 
+or with PX41_UTILITY set (see conftest.py and tests/data/README.md).
+
 Every .hex file under DIR is read. A read-back damaged by a lost byte (#87,
 7.6) is skipped when problems() finds it, since there is nothing to compare.
 """
@@ -50,11 +52,15 @@ def utility(request):
     script = request.config.getoption("--px41-utility")
     if not script:
         pytest.skip("needs px41cx-utility: pass --px41-utility=SCRIPT")
+    script = os.path.expanduser(script)
+    python = request.config.getoption("--px41-utility-python")
+    if not python:
+        venv = Path(script).parent / ".venv"
+        beside = [venv / "bin" / "python", venv / "Scripts" / "python.exe"]
+        python = next((str(p) for p in beside if p.exists()), sys.executable)
     # Absolute, as the edits run in tmp_path; abspath, not resolve(), which
     # would follow a venv's python link out of the venv.
-    python = os.path.abspath(
-        request.config.getoption("--px41-utility-python") or sys.executable
-    )
+    python = os.path.abspath(os.path.expanduser(python))
 
     def run(*args, cwd=None):
         done = subprocess.run(

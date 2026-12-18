@@ -19,9 +19,14 @@ aren't in the repository (#96). With a folder of them:
 
 `--px41-firmware-dir` runs the tests marked `px41_firmware` on every .hex
 file under DIR. `--px41-utility` adds the comparisons with px41cx-utility,
-run by `--px41-utility-python` (it needs intelhex and pypng). See
-test_px41_firmware_images.py.
+run by `--px41-utility-python` (it needs intelhex and pypng); by default,
+the Python of a `.venv` beside the script, else this one. Set
+PX41_UTILITY (and PX41_UTILITY_PYTHON) in the environment to skip typing
+them. The firmware folder has no such variable, so a plain `pytest` never
+runs these. See tests/data/README.md and test_px41_firmware_images.py.
 """
+
+import os
 
 import pytest
 
@@ -52,14 +57,16 @@ def pytest_addoption(parser):
     group.addoption(
         "--px41-utility",
         metavar="SCRIPT",
-        default=None,
-        help="px41cx_utility.py, to compare listings and edits with it",
+        default=os.environ.get("PX41_UTILITY"),
+        help="px41cx_utility.py, to compare listings and edits with it "
+        "(default: $PX41_UTILITY)",
     )
     group.addoption(
         "--px41-utility-python",
         metavar="PYTHON",
-        default=None,
-        help="the Python that runs --px41-utility (default: this one)",
+        default=os.environ.get("PX41_UTILITY_PYTHON"),
+        help="the Python that runs --px41-utility (default: "
+        "$PX41_UTILITY_PYTHON, else a .venv beside the script, else this one)",
     )
 
 
