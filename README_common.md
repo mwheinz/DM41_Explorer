@@ -253,3 +253,13 @@ changes take effect the next time you start the app.
 
 The Connection tab is different in each app, and is described with that app's
 own menus.
+
+## More about the HP-41
+
+- [HP41.org](https://www.hp41.org) is a large archive of HP-41 software,
+  manuals and articles.
+- [The Museum of HP Calculators](https://www.hpmuseum.org) has the history of
+  the HP-41 and its peripherals, and a forum where HP-41 users and clone makers
+  meet.
+- [hp41uc](https://sourceforge.net/projects/hp41uc/) converts HP-41 programs
+  between text, RAW and other formats, and lists XROM modules.
