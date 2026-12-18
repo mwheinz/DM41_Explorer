@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
-"""Regenerates the README's screenshots (resources/screenshots/*.png).
+"""Regenerates the READMEs' screenshots (resources/screenshots/*.png).
 
 Run from the repository root, with the project's environment active:
 
-    python3 tools/make_screenshots.py [OUTPUT_DIR] [--only NAME ...]
+    python3 tools/make_screenshots.py [OUTPUT_DIR] [--app px41] [--only NAME ...]
 
-It starts the real app in this process, with a throwaway preferences file
-(your own ~/.dm41l_explorer.json is not read or written) and no serial
-port, loads a sample state from src/tests/data, selects each tab, and
-photographs the window from the screen. Each window must really be on
+It starts the real app in this process (DM41_Explorer, or PX41_Explorer
+with --app px41), with a throwaway preferences file (your own
+~/.dm41_explorer.json or ~/.px41_explorer.json is not read or written) and
+no serial port, loads a sample state from src/tests/data, selects each tab,
+and photographs the window from the screen. PX41_Explorer's Firmware
+window shows a synthetic image (src/tests/px41_images.py), since the real
+firmware is copyrighted. Each window must really be on
 screen while it is captured, so do not cover it while the script runs.
 
 The pictures are of the actual window with whatever look your platform
@@ -80,6 +83,24 @@ SHOTS = {
     # The key-assignment dialog's XROM tab (issue #49), on ABSP.
     "key_assign_xrom": ("keyassigns.dm41", "Key Assignments", DM41X_MODE, {}),
 }
+
+# PX41_Explorer's pictures (--app px41, GitHub issue #104): name -> (state
+# file or None, tab). The main window shows a PX-41CX dump; the others are
+# a window or dialog of PX41_Explorer's own, over the Overview.
+PX41_SHOTS = {
+    "px41_main": ("px41cx_known_state.px41", "Programs"),
+    # The Firmware window, on a synthetic image with a module selected.
+    "px41_firmware": ("px41cx_known_state.px41", "Overview"),
+    # Get State's dialog, waiting for the DUMP. No transfer is started.
+    "px41_get_state": ("px41cx_known_state.px41", "Overview"),
+    "px41_prefs_connection": ("px41cx_known_state.px41", "Overview"),
+}
+# What the PX-41CX's port looks like on a Mac with WCH's driver.
+PX41_SAMPLE_PORTS = ["/dev/cu.wchusbserial210", "/dev/cu.Bluetooth-Incoming-Port"]
+# The firmware image the "px41_firmware" picture opens, and the slot it
+# selects: the Advantage Pac's lower half.
+PX41_FIRMWARE_NAME = "PX41CX_0.905.hex"
+PX41_FIRMWARE_SLOT = 6
 
 # The libraries the "xrom_libraries" picture shows arranged: the Standard
 # Applications Pac and the Math Pac on, Advantage off. Standard's LOG and
@@ -162,11 +183,12 @@ def park_pointer(app):
         pass
 
 
-def grab(app, path):
-    """Saves a picture of the window to `path`."""
+def grab(app, path, window=None):
+    """Saves a picture of `window` (the main window by default) to `path`."""
+    window = window or app
     park_pointer(app)
     settle(app, 0.4)
-    left, top, right, bottom = window_box(app)
+    left, top, right, bottom = window_box(window)
     full = ImageGrab.grab()
     # Tk reports points; the screen picture is in pixels (2x on a Retina Mac).
     scale = full.width / app.winfo_screenwidth()
@@ -204,26 +226,120 @@ def use_mode(app, app_module, mode):
         app_module.messagebox.askyesno, device_mode.ask_yes_no = original
 
 
+def scratch_folder(states):
+    """A short, neutral place for the sample states `states`, because the
+    window shows the path of the file that is open."""
+    base = Path("/tmp") if Path("/tmp").is_dir() else Path(tempfile.gettempdir())
+    scratch = base / "DM41_Explorer"
+    shutil.rmtree(scratch, ignore_errors=True)
+    scratch.mkdir(parents=True)
+    for state in states:
+        shutil.copy(DATA / state, scratch / state)
+    return scratch
+
+
+def show_dialog(app, dialog):
+    """Brings `dialog` to the front over `app` and lets it draw."""
+    # Closing the previous modal dialog can leave macOS showing another
+    # application in front; bring this one back.
+    app.lift()
+    dialog.lift()
+    dialog.focus_force()
+    settle(app, 1.2)
+
+
+def close_dialog(app, dialog):
+    try:
+        dialog.grab_release()
+    except Exception:
+        pass
+    dialog.destroy()
+    app.lift()
+
+
+def main_px41(args):
+    """PX41_Explorer's pictures (GitHub issue #104)."""
+    from config import PX41Config
+    from gui.px41.app import PX41ExplorerApp
+    from gui.px41.connection_preferences import ConnectionPreferencesPage
+    from gui.px41.transfer import GET_STEPS
+    from gui.px41.transfer_dialog import TransferDialog
+    from tests import px41_images
+
+    scratch = scratch_folder({shot[0] for shot in PX41_SHOTS.values() if shot[0]})
+    PX41Config.PREFS_FILE = scratch / "px41_prefs.json"
+    PX41Config.PREFS_FILE.write_text('{"log_directory": "%s"}' % (scratch / "logs"))
+    firmware_path = scratch / PX41_FIRMWARE_NAME
+    firmware_path.write_text(px41_images.image().to_hex())
+
+    app = PX41ExplorerApp()
+    # The port list doesn't depend on what is plugged into this machine.
+    app.preference_pages = lambda: [
+        ConnectionPreferencesPage(app.config_store, ports=lambda: PX41_SAMPLE_PORTS)
+    ]
+    app.geometry("1080x768+40+40")
+    app.lift()
+    settle(app, 1.0)
+    try:
+        for name in args.only or PX41_SHOTS:
+            state, tab = PX41_SHOTS[name]
+            app.tabview.set(tab)
+            app._on_tab_changed()
+            settle(app)
+            app.state_files.load(str(scratch / state))
+            app.tabview.set(tab)
+            app._on_tab_changed()
+            settle(app, 1.0)
+            if name == "px41_firmware":
+                window = app.firmware.open(str(firmware_path))
+                window.geometry("+%d+%d" % (app.winfo_rootx() + 80, app.winfo_rooty()))
+                window.tree.selection_set(str(PX41_FIRMWARE_SLOT))
+                window.tree.see(str(PX41_FIRMWARE_SLOT))
+                window.lift()
+                window.focus_force()
+                settle(app, 1.2)
+                grab(app, args.out / f"{name}.png", window)
+                window.close()
+                app.lift()
+            elif name == "px41_get_state":
+                dialog = TransferDialog(app, "Get State from PX-41CX", GET_STEPS)
+                dialog.set_status("Waiting for the dump on the PX-41CX's USB port...")
+                show_dialog(app, dialog)
+                grab(app, args.out / f"{name}.png")
+                close_dialog(app, dialog)
+            elif name == "px41_prefs_connection":
+                import customtkinter as ctk
+
+                dialog = app.show_preferences()
+                [tabs] = [
+                    w for w in dialog.winfo_children() if isinstance(w, ctk.CTkTabview)
+                ]
+                tabs.set("Connection")
+                show_dialog(app, dialog)
+                grab(app, args.out / f"{name}.png")
+                close_dialog(app, dialog)
+            else:
+                grab(app, args.out / f"{name}.png")
+    finally:
+        app.destroy()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("out", nargs="?", type=Path, default=DEFAULT_OUT)
-    parser.add_argument("--only", nargs="+", choices=sorted(SHOTS))
+    parser.add_argument("--app", choices=("dm41", "px41"), default="dm41")
+    parser.add_argument("--only", nargs="+", choices=sorted({*SHOTS, *PX41_SHOTS}))
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
+    if args.app == "px41":
+        return main_px41(args)
 
     from config import ProjectConfig
     from engine.serial_manager import SerialManager
     from gui.common import main_window as app_module
     from gui.dm41.app import DM41ExplorerApp
 
-    # A short, neutral place for the sample states, because the window
-    # shows the path of the file that is open.
-    base = Path("/tmp") if Path("/tmp").is_dir() else Path(tempfile.gettempdir())
-    scratch = base / "DM41_Explorer"
-    shutil.rmtree(scratch, ignore_errors=True)
-    scratch.mkdir(parents=True)
-    for state in {shot[0] for shot in SHOTS.values() if shot[0]}:
-        shutil.copy(DATA / state, scratch / state)
+    scratch = scratch_folder({shot[0] for shot in SHOTS.values() if shot[0]})
     ProjectConfig.PREFS_FILE = scratch / "prefs.json"
     ProjectConfig.PREFS_FILE.write_text(
         '{"log_directory": "%s", "serial_port": "%s"}'

@@ -7,6 +7,8 @@ editing calculator memory, plus the PX-41CX's own USB link and firmware.
 > **Still in development.** PX41_Explorer runs only from source for now (see
 > [Running from source](#running-from-source)); there is no release build yet.
 
+![PX41_Explorer's main window, with a PX-41CX dump open](resources/screenshots/px41_main.png)
+
 ## What it does
 
 - **Edits PX-41CX memory dumps** (`.px41`): flags, programs, key assignments,
@@ -41,6 +43,8 @@ to come back.
 
 ### Getting and sending the state
 
+![Get State, waiting for the calculator's DUMP](resources/screenshots/px41_get_state.png)
+
 - **Calculator → Get State from PX-41CX...**: with the switch on RUN, choose
   COM, then DUMP, on the calculator. The state opens in a new, unsaved buffer;
   save it with File → Save State As....
@@ -55,6 +59,8 @@ to come back.
   use Get State first if you want it back, and Send State afterwards.
 
 ### The serial port
+
+![Preferences, Connection tab](resources/screenshots/px41_prefs_connection.png)
 
 Preferences → Connection → **PX-41CX serial port**. Leave it on
 **Automatic**: PX41_Explorer then finds the calculator by its USB ID
@@ -109,6 +115,8 @@ Choose **Firmware → Open Firmware Image...** to open an image (`.hex`) in a
 Firmware window. Each image gets its own window. The window never saves over
 the file it opened: use **Save As...**, or **Flash to PX-41CX...** to write it
 to the calculator.
+
+![The Firmware window](resources/screenshots/px41_firmware.png)
 
 **Start from your own calculator's firmware.** The images built from Paxer
 Labs' public release files can be a different build from the one on your
