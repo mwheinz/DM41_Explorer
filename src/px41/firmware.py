@@ -16,6 +16,8 @@ HP-41 side of it, found in #87 (7.5) and px41cx-utility's source:
   address that moved between releases (INFO_LINES_BY_VERSION).
 - The names of the months and days for the date display, in one of six
   languages; from 0.903 on, in one table (DATE_TABLES).
+- The power-off image (splash.py, #102): run-length encoded at SPLASH
+  before 0.904, display blocks in three pieces from 0.904 on.
 
 Modules are plugged in and ejected on the calculator (ROMS menu), not in
 the firmware: the table says which modules are *available* (#87, 7.3).
@@ -30,6 +32,7 @@ from pathlib import Path
 from memory import atomic_write_text
 
 from . import intel_hex
+from . import splash as _splash
 
 FLASH_SIZE = intel_hex.FLASH_SIZE
 # The AVR's reset vector, a JMP, opens every image.
@@ -561,6 +564,47 @@ class Firmware:
             )
         self._put(found[1], DATE_TABLES[language])
 
+    # -- Power-off image --
+
+    @property
+    def splash_format(self) -> str:
+        """How this version stores its power-off image (splash.BLOCKS or
+        splash.RUNS), or None if that isn't known."""
+        return _splash.FORMATS.get(self.version)
+
+    @property
+    def splash(self) -> bytes:
+        """The power-off image's pixels (see splash.py), or None for a
+        version whose format isn't known, or a run-length image that
+        doesn't decode."""
+        if self.splash_format == _splash.BLOCKS:
+            return _splash.decode_blocks(_splash.read_blocks(self.data))
+        if self.splash_format == _splash.RUNS:
+            start = _splash.RUNS_ADDRESS
+            return _splash.decode_runs(self.data[start : start + _splash.RUNS_SIZE])
+        return None
+
+    @property
+    def can_set_splash(self) -> bool:
+        """Whether set_splash() works: 0.904 and later (display blocks)."""
+        return self.splash_format == _splash.BLOCKS
+
+    def set_splash(self, pixels):
+        """Makes `pixels` (splash.WIDTH x splash.HEIGHT bytes, 1 for dark)
+        the power-off image."""
+        if not self.can_set_splash:
+            raise FirmwareError(
+                f"The power-off image of firmware {self.version} can't be "
+                "changed: only 0.904 and later are known to store it as "
+                "display blocks."
+            )
+        try:
+            buffer = _splash.encode_blocks(pixels)
+        except _splash.SplashError as e:
+            raise FirmwareError(str(e)) from e
+        for address, payload in _splash.block_pieces(buffer):
+            self._put(address, payload)
+
     # -- Comparing --
 
     def regions(self) -> list:
@@ -593,7 +637,12 @@ class Firmware:
             known.append(
                 (found[1], found[1] + len(DATE_TABLES[found[0]]), "date language")
             )
-        known.append((SPLASH, FLASH_SIZE, "splash image"))
+        known.append((SPLASH, FLASH_SIZE, "power-off image"))
+        if self.splash_format == _splash.BLOCKS:
+            known += [
+                (address, address + length, "power-off image")
+                for address, length in _splash.PIECES[1:]
+            ]
         return known
 
     def differences(self, other: "Firmware") -> list:
@@ -628,7 +677,7 @@ class Firmware:
 
 # Regions the Firmware window edits (#97): an image whose differences from
 # the installed firmware all fall in these is an edit of it (#98).
-EDITABLE_REGIONS = ("slot table", "date language")
+EDITABLE_REGIONS = ("slot table", "date language", "power-off image")
 EDITABLE_PREFIXES = ("slot ", "Info line ")
 
 

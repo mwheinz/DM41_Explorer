@@ -167,3 +167,16 @@ def test_the_date_language_matches_px41cx_utility(
     mine = firmware.copy()
     mine.set_language("German")
     assert mine.differences(theirs) == []
+
+
+def test_the_power_off_image_reads_and_writes_back_unchanged(firmware):
+    """#102: every release with a known format shows its image, and from
+    0.904 on, writing it back changes no byte."""
+    if firmware.splash_format is None:
+        pytest.skip(f"power-off image format of {firmware.version} isn't known")
+    pixels = firmware.splash
+    assert pixels is not None
+    if firmware.can_set_splash:
+        again = firmware.copy()
+        again.set_splash(pixels)
+        assert firmware.differences(again) == []

@@ -360,7 +360,7 @@ def test_differences_are_runs_labelled_by_region(firmware):
     other.data[fw.SPLASH] ^= 0xFF
     assert firmware.differences(other) == [
         fw.Difference(0x100, 0x104, "other"),
-        fw.Difference(fw.SPLASH, fw.SPLASH + 1, "splash image"),
+        fw.Difference(fw.SPLASH, fw.SPLASH + 1, "power-off image"),
     ]
 
 
@@ -441,3 +441,79 @@ def test_every_user_slot_can_be_emptied():
     assert all(s.empty for s in firmware.slots[6:])
     assert not any(s.empty for s in firmware.slots[:6])
     assert firmware.problems() == []
+
+
+# -- Power-off image (#102) -------------------------------------------------------
+
+
+def _picture(seed=0):
+    return bytes(
+        (x * 7 + y * 3 + seed) % 5 == 0 for y in range(122) for x in range(250)
+    )
+
+
+def test_the_power_off_image_is_set_and_read_back(firmware):
+    assert firmware.can_set_splash
+    firmware.set_splash(_picture())
+    assert firmware.splash == _picture()
+    assert Firmware.from_hex(firmware.to_hex()).splash == _picture()
+
+
+def test_setting_the_power_off_image_changes_only_its_region(firmware):
+    edited = firmware.copy()
+    edited.set_splash(_picture())
+    regions = {d.region for d in firmware.differences(edited)}
+    assert regions == {"power-off image"}
+    assert fw.flash_changes(firmware, edited) == (["power-off image"], True)
+
+
+def test_setting_the_same_power_off_image_changes_nothing(firmware):
+    firmware.set_splash(_picture(1))
+    again = firmware.copy()
+    again.set_splash(firmware.splash)
+    assert firmware.differences(again) == []
+
+
+def test_a_wrong_size_power_off_image_is_refused(firmware):
+    with pytest.raises(FirmwareError, match="250 x 122"):
+        firmware.set_splash(bytes(10))
+
+
+def test_old_firmware_shows_its_run_length_image_but_cannot_change_it():
+    old = image(version="0.902", language=None)
+    # Long runs, so it fits in the 2 KB the old format has.
+    picture = bytes(
+        30 <= x < 90 or 40 <= y < 60 for y in range(122) for x in range(250)
+    )
+    runs = bytearray()
+    for y in range(122):
+        row = picture[y * 250 : (y + 1) * 250]
+        runs.append(row[0])
+        count = 1
+        for a, b in zip(row, row[1:]):
+            if a == b:
+                count += 1
+            else:
+                runs.append(count)
+                count = 1
+        runs.append(count)
+    old.data[fw.SPLASH : fw.SPLASH + len(runs)] = runs
+    assert old.splash == picture
+    assert not old.can_set_splash
+    with pytest.raises(FirmwareError, match="0.904 and later"):
+        old.set_splash(picture)
+
+
+def test_old_firmware_labels_only_the_first_piece_as_its_image():
+    """0.901-0.903 keep something else where later versions keep the
+    image's second and third pieces."""
+    old = image(version="0.902", language=None)
+    other = old.copy()
+    other.data[0x17800] ^= 0xFF
+    assert [d.region for d in old.differences(other)] == ["other"]
+
+
+def test_an_unknown_version_has_no_power_off_image():
+    unknown = image(version="0.999")
+    assert unknown.splash is None
+    assert not unknown.can_set_splash

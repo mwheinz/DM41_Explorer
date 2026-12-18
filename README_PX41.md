@@ -18,7 +18,7 @@ editing calculator memory, plus the PX-41CX's own USB link and firmware.
   own COM → DUMP and COM → LOAD.
 - **Sets the calculator's clock** from the computer's, to the second.
 - **Edits firmware images:** which modules are installed and where, the Info
-  lines and the date language.
+  lines, the date language and the power-off image.
 - **Flashes firmware** to the calculator, keeping a backup of the firmware it
   replaces.
 
@@ -132,6 +132,25 @@ in firmware versions PX41_Explorer knows; in others the box is read-only.
 
 **Date language** sets the language of the calculator's dates. Firmware
 before 0.903 can't change it.
+
+### Power-off image
+
+The calculator can show a picture when it's turned off, if that's on in its
+configuration menu. The **Power-Off Image** box shows the image's picture.
+
+- **Choose Image...** makes a picture file (PNG, BMP, GIF, JPEG or TIFF) the
+  new image. The screen is 250 × 122 pixels and black and white: a picture of
+  that size is used as it is, and any other is scaled to fit, keeping its
+  shape, on a white background. Colour and grey are dithered to black and
+  white.
+- **Export Image...** saves the image as a black-and-white PNG or BMP.
+
+Firmware 0.904 and later can have the image changed. Earlier versions store it
+in another format, so their image can be exported but not changed.
+
+**Don't use px41cx-utility's `-b` option on firmware 0.904 or later.** It
+writes the image in the format of 0.901–0.903, so on later firmware the top
+half of the screen shows garbage and the bottom half keeps the stock picture.
 
 ### Modules
 

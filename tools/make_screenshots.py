@@ -11,7 +11,7 @@ with --app px41), with a throwaway preferences file (your own
 no serial port, loads a sample state from src/tests/data, selects each tab,
 and photographs the window from the screen. PX41_Explorer's Firmware
 window shows a synthetic image (src/tests/px41_images.py), since the real
-firmware is copyrighted. Each window must really be on
+firmware is copyrighted, with the app's icon as its power-off image. Each window must really be on
 screen while it is captured, so do not cover it while the script runs.
 
 The pictures are of the actual window with whatever look your platform
@@ -264,13 +264,18 @@ def main_px41(args):
     from gui.px41.connection_preferences import ConnectionPreferencesPage
     from gui.px41.transfer import GET_STEPS
     from gui.px41.transfer_dialog import TransferDialog
+    from px41.splash import load_image
     from tests import px41_images
 
     scratch = scratch_folder({shot[0] for shot in PX41_SHOTS.values() if shot[0]})
     PX41Config.PREFS_FILE = scratch / "px41_prefs.json"
     PX41Config.PREFS_FILE.write_text('{"log_directory": "%s"}' % (scratch / "logs"))
     firmware_path = scratch / PX41_FIRMWARE_NAME
-    firmware_path.write_text(px41_images.image().to_hex())
+    firmware = px41_images.image()
+    # The app's own icon as its power-off image (#102): the stock one is
+    # copyrighted, like the rest of the firmware.
+    firmware.set_splash(load_image(ROOT / "resources" / "icon.png"))
+    firmware_path.write_text(firmware.to_hex())
 
     app = PX41ExplorerApp()
     # The port list doesn't depend on what is plugged into this machine.

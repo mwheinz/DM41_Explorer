@@ -18,6 +18,8 @@ only: reading firmware from the calculator and flashing it are step 6.
   pages belong together, which a .ROM file doesn't (#100).
 - The four Info lines and the date language, disabled with the reason for
   versions that can't change them.
+- The power-off image (#102): a preview, Choose Image... (0.904 and
+  later; any picture, scaled to fit and dithered) and Export Image....
 - Save As only, after a list of what changed: the opened file is never
   written, so it stays as the recovery image (#87, 7.6).
 
@@ -31,6 +33,7 @@ from pathlib import Path
 from tkinter import filedialog, messagebox
 
 import customtkinter as ctk
+from PIL import ImageOps
 
 from gui.common.contrast import SECONDARY_TEXT, WARNING_TEXT
 from gui.common.dialog_common import ask_yes_no, fit_dialog, scaled
@@ -47,6 +50,7 @@ from gui.px41.module_dialog import ModuleDialog
 from memory.xrom_import import user_library_paths
 from memory.xrom_library import load_libraries
 from px41 import LANGUAGES, FirmwareError, info_line_text
+from px41 import splash
 from px41.firmware import INFO_LINE_LENGTH, USER_SLOTS
 from px41.mod_file import apply_placements, load_mod_file, place_module
 
@@ -56,6 +60,11 @@ WINDOW_WIDTH = 820
 # For saving: one pattern per type, as Save As in state_files.py (#94).
 HEX_TYPES = [("Firmware images", "*.hex"), ("All files", "*.*")]
 MOD_TYPES = [("Module files", "*.mod *.MOD"), ("All files", "*.*")]
+PICTURE_TYPES = [
+    ("Pictures", "*.png *.bmp *.gif *.jpg *.jpeg *.tif *.tiff"),
+    ("All files", "*.*"),
+]
+EXPORT_TYPES = [("PNG pictures", "*.png"), ("BMP pictures", "*.bmp")]
 
 
 def _ask_save_path(window, *, title, stem, extension, filetypes):
@@ -200,13 +209,30 @@ class FirmwareWindow(ctk.CTkToplevel):
         self.clashes.pack(padx=16, pady=(8, 0), fill="x")
 
     def _build_settings(self):
-        ctk.CTkLabel(self, text="Info Lines", font=font_for("title")).pack(
-            padx=16, pady=(12, 4), anchor="w"
+        """The Info lines and date language, with the power-off image
+        beside them."""
+        columns = ctk.CTkFrame(self, fg_color="transparent")
+        columns.pack(padx=16, pady=(12, 0), fill="x")
+        right = ctk.CTkFrame(columns, fg_color="transparent")
+        right.pack(side="right", anchor="n", padx=(16, 0))
+        left = ctk.CTkFrame(columns, fg_color="transparent")
+        left.pack(side="left", anchor="n", fill="x", expand=True)
+        self._build_info(left)
+        self._build_splash(right)
+
+    def _build_info(self, parent):
+        ctk.CTkLabel(parent, text="Info Lines", font=font_for("title")).pack(
+            pady=(0, 4), anchor="w"
         )
         self.info_note = ctk.CTkLabel(
-            self, text="", anchor="w", justify="left", text_color=SECONDARY_TEXT
+            parent,
+            text="",
+            anchor="w",
+            justify="left",
+            text_color=SECONDARY_TEXT,
+            wraplength=scaled(WINDOW_WIDTH - splash.WIDTH - 90),
         )
-        self.info_note.pack(padx=16, fill="x")
+        self.info_note.pack(fill="x")
         self.info_vars = []
         self.info_entries = []
         # Lines a field can't show (bytes other than text and the box
@@ -217,14 +243,14 @@ class FirmwareWindow(ctk.CTkToplevel):
             if text is None:
                 self._unshown_lines.append(number)
             var = ctk.StringVar(value=text or "")
-            entry = ctk.CTkEntry(self, textvariable=var, font=font_for("mono"))
-            entry.pack(padx=16, pady=2, fill="x")
+            entry = ctk.CTkEntry(parent, textvariable=var, font=font_for("mono"))
+            entry.pack(pady=2, fill="x")
             var.trace_add("write", lambda *_a, n=number: self._on_info_changed(n))
             self.info_vars.append(var)
             self.info_entries.append(entry)
 
-        row = ctk.CTkFrame(self, fg_color="transparent")
-        row.pack(padx=16, pady=(12, 0), fill="x")
+        row = ctk.CTkFrame(parent, fg_color="transparent")
+        row.pack(pady=(12, 0), fill="x")
         ctk.CTkLabel(row, text="Date language:").pack(side="left")
         self.language = ctk.StringVar(value=self.firmware.language or "")
         self.language_menu = ctk.CTkOptionMenu(
@@ -236,6 +262,40 @@ class FirmwareWindow(ctk.CTkToplevel):
         self.language_menu.pack(side="left", padx=(8, 0))
         self.language_note = ctk.CTkLabel(row, text="", text_color=SECONDARY_TEXT)
         self.language_note.pack(side="left", padx=(8, 0))
+
+    def _build_splash(self, parent):
+        ctk.CTkLabel(parent, text="Power-Off Image", font=font_for("title")).pack(
+            pady=(0, 4), anchor="w"
+        )
+        # The picture, with a thin border so a light one shows its edges.
+        self.splash_preview = ctk.CTkLabel(
+            parent,
+            text="",
+            width=splash.WIDTH + 2,
+            height=splash.HEIGHT + 2,
+            text_color=SECONDARY_TEXT,
+        )
+        self.splash_preview.pack(anchor="w")
+        self._splash_image = None
+        self.splash_note = ctk.CTkLabel(
+            parent,
+            text="",
+            anchor="w",
+            justify="left",
+            text_color=SECONDARY_TEXT,
+            wraplength=scaled(splash.WIDTH),
+        )
+        self.splash_note.pack(pady=(4, 0), fill="x")
+        buttons = ctk.CTkFrame(parent, fg_color="transparent")
+        buttons.pack(pady=(6, 0), anchor="w")
+        self.choose_splash_button = ctk.CTkButton(
+            buttons, text="Choose Image...", width=120, command=self.choose_splash
+        )
+        self.choose_splash_button.pack(side="left")
+        self.export_splash_button = ctk.CTkButton(
+            buttons, text="Export Image...", width=120, command=self.export_splash
+        )
+        self.export_splash_button.pack(side="left", padx=(8, 0))
 
     def _build_bottom(self):
         row = ctk.CTkFrame(self, fg_color="transparent")
@@ -334,10 +394,50 @@ class FirmwareWindow(ctk.CTkToplevel):
         self.language_note.configure(
             text="" if fw.can_set_language else "Firmware before 0.903 can't change it."
         )
+        self._render_splash()
         self.save_button.configure(state="disabled" if self.read_only else "normal")
         self.flash_button.configure(state="disabled" if self.read_only else "normal")
         self.state_label.configure(text="Unsaved changes" if self.modified else "")
         self._update_buttons()
+
+    def _render_splash(self):
+        fw = self.firmware
+        pixels = fw.splash
+        if pixels is None:
+            self._splash_image = None
+            self.splash_preview.configure(image="", text="No image to show")
+        else:
+            picture = ImageOps.expand(
+                splash.to_image(pixels).convert("L"), border=1, fill=128
+            )
+            self._splash_image = ctk.CTkImage(
+                light_image=picture, dark_image=picture, size=picture.size
+            )
+            self.splash_preview.configure(image=self._splash_image, text="")
+        if fw.can_set_splash:
+            note = (
+                f"Shown when the calculator is turned off, if that's on in its "
+                f"configuration menu. {splash.WIDTH}\u00a0x\u00a0{splash.HEIGHT} pixels: "
+                "another size is scaled to fit, and colour or grey is dithered."
+            )
+        elif fw.splash_format == splash.RUNS:
+            note = (
+                "Firmware before 0.904 stores the image in another format, so "
+                "here it can be exported but not changed."
+            )
+        else:
+            note = (
+                f"Where firmware {fw.version} keeps its power-off image isn't "
+                "known, so it can't be shown or changed."
+            )
+        self.splash_note.configure(text=note)
+        can_choose = fw.can_set_splash and not self.read_only
+        self.choose_splash_button.configure(
+            state="normal" if can_choose else "disabled"
+        )
+        self.export_splash_button.configure(
+            state="normal" if pixels is not None else "disabled"
+        )
 
     def clash_text(self) -> str:
         fw = self.firmware
@@ -558,6 +658,50 @@ class FirmwareWindow(ctk.CTkToplevel):
             messagebox.showerror("Could Not Set Language", str(e), parent=self)
             return
         self._changed()
+
+    def choose_splash(self, path=None):
+        """Choose Image... (#102): makes a picture file the power-off
+        image. Returns the file chosen, or None."""
+        if self.read_only or not self.firmware.can_set_splash:
+            return None
+        path = path or filedialog.askopenfilename(
+            parent=self, title="Choose a Power-Off Image", filetypes=PICTURE_TYPES
+        )
+        if not path:
+            return None
+        try:
+            self.firmware.set_splash(splash.load_image(path))
+        except (OSError, splash.SplashError, FirmwareError) as e:
+            logger.error("Power-off image not set from %s: %s", path, e)
+            messagebox.showerror("Could Not Use Picture", str(e), parent=self)
+            return None
+        logger.info("Power-off image set from %s", path)
+        self._changed()
+        return path
+
+    def export_splash(self, path=None):
+        """Export Image... (#102): saves the power-off image as a 1-bit
+        PNG or BMP, by the name's extension. Returns the path, or None."""
+        pixels = self.firmware.splash
+        if pixels is None:
+            return None
+        path = path or _ask_save_path(
+            self,
+            title="Export Power-Off Image",
+            stem=f"{self.path.stem}-power-off",
+            extension=".png",
+            filetypes=EXPORT_TYPES,
+        )
+        if not path:
+            return None
+        try:
+            splash.to_image(pixels).save(path)
+        except (OSError, ValueError) as e:
+            logger.error("Could not export the power-off image to %s: %s", path, e)
+            messagebox.showerror("Could Not Export", str(e), parent=self)
+            return None
+        logger.info("Power-off image exported to %s", path)
+        return path
 
     def _refresh_state(self):
         """The title and saved state, without rebuilding the fields being

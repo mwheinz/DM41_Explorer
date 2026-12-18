@@ -20,6 +20,7 @@ from px41 import Firmware
 from px41 import firmware as fw
 from gui.px41.module_dialog import ModuleDialog
 from px41.mod_file import LOWER, UPPER, place_module, read_mod_file
+from px41.splash import load_image
 from tests.px41_images import image, mod_file
 
 
@@ -582,6 +583,69 @@ def test_old_firmware_cannot_change_its_language(app, tmp_path):
     window = _open(app, tmp_path, image(version="0.902", language=None))
     assert window.language_menu.cget("state") == "disabled"
     assert "before 0.903" in window.language_note.cget("text")
+
+
+# -- Power-off image (#102) ---------------------------------------------------------
+
+
+def _picture_file(tmp_path, name="picture.png", size=(250, 122)):
+    from PIL import Image, ImageDraw
+
+    picture = Image.new("L", size, 255)
+    ImageDraw.Draw(picture).rectangle((10, 10, 60, 40), fill=0)
+    picture.save(tmp_path / name)
+    return tmp_path / name
+
+
+def test_the_power_off_image_is_shown(app, tmp_path):
+    window = _open(app, tmp_path)
+    assert window._splash_image is not None
+    assert window.choose_splash_button.cget("state") == "normal"
+    assert window.export_splash_button.cget("state") == "normal"
+    assert "turned off" in window.splash_note.cget("text")
+
+
+def test_choosing_a_picture_sets_the_power_off_image(app, tmp_path, ask):
+    window = _open(app, tmp_path)
+    assert window.choose_splash(_picture_file(tmp_path))
+    pixels = window.firmware.splash
+    assert pixels[20 * 250 + 20] == 1 and pixels[100 * 250 + 200] == 0
+    assert window.modified
+    window.save_as(tmp_path / "mine.hex")
+    assert "Power-off image" in ask.call_args.args[2]
+    assert Firmware.from_file(tmp_path / "mine.hex").splash == pixels
+
+
+def test_a_file_that_is_not_a_picture_is_explained(app, tmp_path):
+    window = _open(app, tmp_path)
+    path = tmp_path / "notes.png"
+    path.write_text("not a picture")
+    with mock.patch("gui.px41.firmware_window.messagebox.showerror") as error:
+        assert window.choose_splash(path) is None
+    assert "isn't a picture" in error.call_args.args[1]
+    assert not window.modified
+
+
+def test_the_power_off_image_is_exported(app, tmp_path):
+    window = _open(app, tmp_path)
+    window.choose_splash(_picture_file(tmp_path, size=(500, 244)))
+    for name in ("out.png", "out.bmp"):
+        assert window.export_splash(tmp_path / name) == tmp_path / name
+        assert load_image(tmp_path / name) == window.firmware.splash
+
+
+def test_old_firmware_cannot_change_its_power_off_image(app, tmp_path):
+    window = _open(app, tmp_path, image(version="0.902", language=None))
+    assert window.choose_splash_button.cget("state") == "disabled"
+    assert "before 0.904" in window.splash_note.cget("text")
+    assert window.choose_splash(_picture_file(tmp_path)) is None
+
+
+def test_an_unknown_version_shows_no_power_off_image(app, tmp_path):
+    window = _open(app, tmp_path, image(version="0.999"))
+    assert window._splash_image is None
+    assert window.export_splash_button.cget("state") == "disabled"
+    assert window.export_splash(tmp_path / "out.png") is None
 
 
 # -- Saving and closing -----------------------------------------------------------
