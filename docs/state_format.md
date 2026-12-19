@@ -2,7 +2,7 @@
 
 2026-10-04 · Michael Heinz (research by Claude)
 
-This document describes the text file format shared by the DM41L's `.dm41` memory states and the DM41X's `.d41` state files, and the PX-41CX's variant of it, its `.px41` memory dumps (#82). It covers the file layout only. What the registers mean is described in `memory.md`, and the sub-structures inside them in `extended_memory.md`, `key_assignments.md`, `alarms.md` and `program.md`.
+This document describes the text file format shared by the DM41L's `.dm41` memory states and the DM41X's `.d41` state files, and the PX-41CX's variant of it, its `.px41` memory dumps (#82). It covers the file layout only; how a PX-41CX sends a dump and loads one back over USB is in `px41cx.md`. What the registers mean is described in `memory.md`, and the sub-structures inside them in `extended_memory.md`, `key_assignments.md`, `alarms.md` and `program.md`.
 
 ## 1. Source Material
 
@@ -10,6 +10,7 @@ This document describes the text file format shared by the DM41L's `.dm41` memor
 - **`src/tests/data/*.dm41` and `*.d41`**: the 40 sample states.
 - **The first DM41X `.d41` files** (`/STATE` and `/BACKUP` on a new calculator, 2026-10-04), which showed the DM41X uses this format and loaded unchanged. The notes are archived in [issue #78](https://github.com/mwheinz/DM41_Explorer/issues/78#issuecomment-6885499867); `dm41x.md` describes the rest of the disk.
 - **`src/tests/data/px41cx_*.px41`**: 15 PX-41CX dumps from the hp41cx_tools test data (GPL-3.0-or-later; see `tests/data/README.md`), 13 of them real captures. They were also compared for the special registers in section 3.3 (#79).
+- **Raw captures from a real PX-41CX** (2026-12-12 and 13, [#87](https://github.com/mwheinz/DM41_Explorer/issues/87)): DUMPs taken byte for byte with a serial script, and LOADs of variations on them (one or two spaces, LF or CR LF, with or without `EOF`). They settled the PX-41CX layout in section 4.1 and what LOAD accepts.
 
 **Where the samples came from.** `dm41x_manyfiles.dm41` and `backuptest.d41` were made on a real DM41X (stated by the user). The other fixtures with calculator-style spacing (section 4) are believed to be calculator output as well, but no record of how each was made was checked.
 
@@ -113,6 +114,10 @@ EOF
 | After the last item of a special-register line | none |
 | After the special registers | a line `EOF` |
 
+The calculator's own dump also starts with an empty line before `PX41` (`px41cx.md`, section 3), which the reader skips and the writer doesn't write.
+
+**What LOAD accepts is wider than what DUMP writes.** A PX-41CX loads a state with one or two spaces between registers, LF or CR LF line endings, and with or without `EOF`: it stops reading at the `A:` line ([#87, 7.4](https://github.com/mwheinz/DM41_Explorer/issues/87#issuecomment-7662808471); `px41cx.md`, section 4). PX41_Explorer still sends the layout above.
+
 Both calculators seem to write every item of a register row followed by its separator, two spaces on the DM41 and one on the PX-41CX, which is where the trailing spaces come from. 12 of the 13 real PX-41CX captures follow this layout exactly; `px41cx_SETCLOCK-agarza.px41` has no trailing spaces. Of the other two, `px41cx_GRAVITY.px41` is in the DM41 layout, and `px41cx_NQUEENS.px41`, made by the hp41cx_tools encoder, uses the DM41 layout with a PX41 header and no `EOF`.
 
 ## 5. What the DM41_Explorer Reader Accepts
@@ -149,7 +154,6 @@ A PX41 file is written in the PX-41CX layout of section 4.1, so a dump in that l
 ## 7. Open Questions
 
 - Does a DM41L accept a state without the trailing spaces? The DM41X test is one file.
-- Does the calculator accept single spaces between special-register pairs, or any of the other variations in section 5? Only the trailing-space removal has been tested.
+- Does a DM41 accept single spaces between special-register pairs, or any of the other variations in section 5? Only the trailing-space removal has been tested. (The PX-41CX's LOAD is more tolerant; see section 4.1.)
 - Why do `lander.dm41` and `targ.dm41` lack trailing spaces when the other calculator-style files have them?
-- What do `S`, `M`, `N` and `G` hold, and does the calculator use any of the special registers when a state is loaded back into it? Files the hp41cx_tools encoder writes with them all zero are described as loading fine, but only in an emulator.
-- Does the PX-41CX need the `EOF` line and its own spacing when a dump is loaded back into it, or would it accept the DM41 layout?
+- What do `S`, `M`, `N` and `G` hold, and does the calculator use any of the special registers when a state is loaded back into it? Files the hp41cx_tools encoder writes with them all zero are described as loading fine, but only in an emulator. On a PX-41CX, `S` came back changed after every LOAD and the others matched what was sent, which doesn't show whether LOAD set them (`px41cx.md`, section 4).
