@@ -87,10 +87,11 @@ app = BUNDLE(
                 "CFBundleTypeExtensions": ["dm41", "d41"],
             },
             {
-                # A PX-41CX memory dump (#82).
+                # A PX-41CX memory dump (#82): it opens them, but they're
+                # PX41_Explorer's (#103).
                 "CFBundleTypeName": "PX-41CX Memory Dump",
                 "CFBundleTypeRole": "Editor",
-                "LSHandlerRank": "Owner",
+                "LSHandlerRank": "Alternate",
                 "CFBundleTypeExtensions": ["px41"],
             },
         ],

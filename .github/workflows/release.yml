@@ -4,10 +4,11 @@ name: Release
 #   git tag v0.1.0
 #   git push origin v0.1.0
 #
-# Builds a standalone binary on Linux (x86_64 and arm64), macOS, and
-# Windows (x86_64 and arm64) via build.sh / dm41explorer.spec, zips each one up
-# with a checksum, and publishes them all to a GitHub Release named after
-# the tag.
+# Builds DM41_Explorer and PX41_Explorer (#103) as standalone binaries on
+# Linux (x86_64 and arm64), macOS, and Windows (x86_64 and arm64) via
+# build.sh / dm41explorer.spec / px41explorer.spec, starts each built app
+# once with --smoke-test, zips each one up with a checksum, and publishes
+# them all to a GitHub Release named after the tag.
 #
 # PyInstaller can't cross-compile, so each arm64 build needs its own
 # native runner rather than a flag on the corresponding x86_64 leg:
@@ -54,7 +55,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y python3-tk
+          sudo apt-get install -y python3-tk xvfb
 
       - name: Install Python dependencies
         run: |
@@ -64,6 +65,38 @@ jobs:
       - name: Build
         shell: bash
         run: src/build.sh
+
+      # Start each built app with --smoke-test: it draws its window, checks
+      # what a build can leave out (PX41_Explorer: pymcuprog's chip models,
+      # which are loaded by name and only needed for a flash), and quits
+      # with status 0. So a broken bundle fails here, not on a user's
+      # machine (#103).
+      - name: Smoke test (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          for exe in dm41explorer px41explorer; do
+            xvfb-run -a "src/dist/$exe/$exe" --smoke-test
+          done
+
+      - name: Smoke test (macOS)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          src/dist/DM41_Explorer/DM41_Explorer.app/Contents/MacOS/dm41explorer --smoke-test
+          src/dist/PX41_Explorer/PX41_Explorer.app/Contents/MacOS/px41explorer --smoke-test
+
+      - name: Smoke test (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          # A windowed (no console) exe returns at once when run directly,
+          # so wait for it and read its exit code.
+          foreach ($exe in "dm41explorer", "px41explorer") {
+            $path = (Resolve-Path "src/dist/$exe/$exe.exe").Path
+            $p = Start-Process -FilePath $path -ArgumentList "--smoke-test" -Wait -PassThru
+            if ($p.ExitCode -ne 0) { throw "$exe --smoke-test exited with $($p.ExitCode)" }
+          }
 
       - name: Package (Linux)
         if: runner.os == 'Linux'
@@ -79,10 +112,12 @@ jobs:
             aarch64) ARCH=arm64 ;;
             *) ARCH="$(uname -m)" ;;
           esac
-          cd src/dist
-          zip -r "../../DM41_Explorer-${{ github.ref_name }}-linux-${ARCH}.zip" dm41explorer
-          cd ../..
-          sha256sum "DM41_Explorer-${{ github.ref_name }}-linux-${ARCH}.zip" > "DM41_Explorer-${{ github.ref_name }}-linux-${ARCH}.zip.sha256"
+          for pair in DM41_Explorer:dm41explorer PX41_Explorer:px41explorer; do
+            name="${pair%%:*}" exe="${pair##*:}"
+            zip_name="${name}-${{ github.ref_name }}-linux-${ARCH}.zip"
+            (cd src/dist && zip -r "../../${zip_name}" "$exe")
+            sha256sum "$zip_name" > "${zip_name}.sha256"
+          done
 
       - name: Package (Windows)
         if: runner.os == 'Windows'
@@ -97,30 +132,38 @@ jobs:
           # naturally architecture-agnostic.
           $arch = $env:PROCESSOR_ARCHITECTURE.ToLower()
           if ($arch -eq "amd64") { $arch = "x86_64" }
-          $zipName = "DM41_Explorer-${{ github.ref_name }}-windows-$arch.zip"
-          Compress-Archive -Path "src/dist/dm41explorer" -DestinationPath $zipName
-          $hash = (Get-FileHash -Algorithm SHA256 $zipName).Hash.ToLower()
-          # Match `sha256sum`'s output format ("<hash>  <filename>") so the
-          # checksum files stay consistent across every platform leg.
-          "$hash  $zipName" | Out-File -Encoding ascii "$zipName.sha256"
+          $apps = [ordered]@{ "DM41_Explorer" = "dm41explorer"; "PX41_Explorer" = "px41explorer" }
+          foreach ($name in $apps.Keys) {
+            $zipName = "$name-${{ github.ref_name }}-windows-$arch.zip"
+            Compress-Archive -Path "src/dist/$($apps[$name])" -DestinationPath $zipName
+            $hash = (Get-FileHash -Algorithm SHA256 $zipName).Hash.ToLower()
+            # Match `sha256sum`'s output format ("<hash>  <filename>") so the
+            # checksum files stay consistent across every platform leg.
+            "$hash  $zipName" | Out-File -Encoding ascii "$zipName.sha256"
+          }
 
       - name: Package (macOS)
         if: runner.os == 'macOS'
         shell: bash
         run: |
-          cd src/dist
-          # ditto -c -k only ever accepts a single source when creating an
-          # archive ("ditto: Can't archive multiple sources") -- it's used
-          # here (rather than plain zip) specifically because it's the one
-          # tool that zips a signed .app bundle without mangling its
-          # resource forks / code-signing metadata, so the .app has to be
-          # its own ditto call.
-          ditto -c -k --sequesterRsrc --keepParent "DM41_Explorer.app" "../../DM41_Explorer-${{ github.ref_name }}-macos.zip"
-          # The README with the screenshots and docs it links to (see
-          # build.sh's copy_docs).
-          zip -r "../../DM41_Explorer-${{ github.ref_name }}-macos.zip" README.md LICENSE resources docs
-          cd ../..
-          shasum -a 256 "DM41_Explorer-${{ github.ref_name }}-macos.zip" > "DM41_Explorer-${{ github.ref_name }}-macos.zip.sha256"
+          for name in DM41_Explorer PX41_Explorer; do
+            zip_name="${name}-${{ github.ref_name }}-macos.zip"
+            # build.sh puts each .app in a folder of its own, beside its
+            # README.
+            cd "src/dist/$name"
+            # ditto -c -k only ever accepts a single source when creating an
+            # archive ("ditto: Can't archive multiple sources") -- it's used
+            # here (rather than plain zip) specifically because it's the one
+            # tool that zips a signed .app bundle without mangling its
+            # resource forks / code-signing metadata, so the .app has to be
+            # its own ditto call.
+            ditto -c -k --sequesterRsrc --keepParent "$name.app" "../../../$zip_name"
+            # The README with the screenshots and docs it links to (see
+            # build.sh's copy_docs).
+            zip -r "../../../$zip_name" README.md LICENSE resources docs
+            cd ../../..
+            shasum -a 256 "$zip_name" > "${zip_name}.sha256"
+          done
 
       - name: Upload artifact
         uses: actions/upload-artifact@v6
@@ -129,10 +172,16 @@ jobs:
           path: |
             DM41_Explorer-*.zip
             DM41_Explorer-*.zip.sha256
+            PX41_Explorer-*.zip
+            PX41_Explorer-*.zip.sha256
           if-no-files-found: error
 
   publish:
     needs: build
+    # Only for a tag: run by hand (workflow_dispatch) on a branch, the
+    # workflow builds and smoke-tests every app and keeps the zips as
+    # artifacts, but publishes no release (#103).
+    if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -150,5 +199,5 @@ jobs:
         run: |
           gh release create "${{ github.ref_name }}" artifacts/* \
             --repo "${{ github.repository }}" \
-            --title "DM41_Explorer ${{ github.ref_name }}" \
+            --title "DM41_Explorer and PX41_Explorer ${{ github.ref_name }}" \
             --generate-notes

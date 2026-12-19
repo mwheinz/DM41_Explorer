@@ -34,7 +34,8 @@ states.
 
 ## Building the standalone application
 
-To build the standalone application for MacOS, Windows, or Linux, use the following instructions: 
+To build the standalone applications (DM41_Explorer and PX41_Explorer) for
+MacOS, Windows, or Linux, use the following instructions:
 ```sh
 git clone https://github.com/mwheinz/DM41_Explorer.git
 cd DM41_Explorer
@@ -42,15 +43,21 @@ python3 -m venv venv
 source venv/bin/activate   # on Windows: venv\Scripts\activate
 pip install -r requirements-dev.txt
 cd src
-./build.sh
+./build.sh          # both apps; ./build.sh dm41 or ./build.sh px41 for one
 ```
-The final application will be in `src/dist/`, with its README assembled from
-`README_DM41.md` and `README_common.md` (see
-[`tools/assemble_readme.py`](tools/assemble_readme.py)).
+Each application gets its own folder in `src/dist/`: `DM41_Explorer/` and
+`PX41_Explorer/` on macOS (the `.app` with its README beside it),
+`dm41explorer/` and `px41explorer/` on Linux and Windows. Each README is
+assembled from the app's own (`README_DM41.md` or `README_PX41.md`) and
+`README_common.md` (see [`tools/assemble_readme.py`](tools/assemble_readme.py)).
+Start a built app with `--smoke-test` to check it: it opens its window,
+checks what a build could leave out, and quits with status 0 if all is
+well. The release workflow does this for every build.
 
 `build.sh` is a shell script — on Windows, run it from Git Bash (installed
 alongside [Git for Windows](https://git-scm.com/download/win)) or WSL, or
-invoke PyInstaller directly with `pyinstaller dm41explorer.spec` after
+invoke PyInstaller directly with `pyinstaller dm41explorer.spec` (or
+`px41explorer.spec`) after
 generating `dm41version.py` yourself (see the comment at the top of
 `build.sh`).
 

@@ -4,8 +4,10 @@ A Windows, macOS, and Linux desktop GUI for the PX-41CX, Paxer Labs' HP-41CX
 clone. It is DM41_Explorer's sister app: the same tabs for exploring and
 editing calculator memory, plus the PX-41CX's own USB link and firmware.
 
-> **Still in development.** PX41_Explorer runs only from source for now (see
-> [Running from source](#running-from-source)); there is no release build yet.
+> **Download:** builds for macOS, Windows and Linux are on the
+> [Releases page](https://github.com/mwheinz/DM41_Explorer/releases), as
+> `PX41_Explorer-<version>-<platform>.zip`, beside DM41_Explorer's. You can
+> also [run it from source](#running-from-source).
 
 ![PX41_Explorer's main window, with a PX-41CX dump open](resources/screenshots/px41_main.png)
 

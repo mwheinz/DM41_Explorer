@@ -18,7 +18,7 @@ dm41-venv/bin/python -m pytest src/tests/test_regions.py -k name
 dm41-venv/bin/python -m pytest -m dm41l --dm41l-port=PORT  # real DM41L; + --dm41l-allow-writes
 dm41-venv/bin/python -m pytest -m px41_firmware --px41-firmware-dir=DIR  # + --px41-utility=SCRIPT
 cd src && ../dm41-venv/bin/python -m gui.app      # run DM41_Explorer
-cd src && ../dm41-venv/bin/python -m gui.px41.app # run PX41_Explorer (no build yet)
+cd src && ../dm41-venv/bin/python -m gui.px41.app # run PX41_Explorer
 cd src && ../dm41-venv/bin/python -m tests.golden # regenerate golden.json
 ```
 
@@ -26,9 +26,11 @@ cd src && ../dm41-venv/bin/python -m tests.golden # regenerate golden.json
   modules import top-level packages: `from memory import Memory, DM41X`.
 - ruff 0.17.0, line length 88, lint rules `E4 E7 E9 F`. Tests may use E402
   (GUI tests `pytest.importorskip` CustomTkinter before importing it).
-- `src/build.sh` builds a PyInstaller binary; `tools/make_screenshots.py`
-  regenerates README screenshots; `tools/make_xrom_library.py` builds XROM
-  library JSON.
+- `src/build.sh [dm41] [px41]` builds the PyInstaller binaries (both apps
+  by default, from `dm41explorer.spec` and `px41explorer.spec`); the release
+  workflow starts each with `--smoke-test` (#103).
+  `tools/make_screenshots.py` regenerates README screenshots;
+  `tools/make_xrom_library.py` builds XROM library JSON.
 
 ## Working rules
 

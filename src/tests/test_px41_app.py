@@ -446,3 +446,65 @@ def test_send_state_can_be_declined(app, fake_link):
     with mock.patch("gui.px41.transfer.ask_yes_no", return_value=False):
         assert app.transfer.send_state() is None
     assert fake_link.calls == []
+
+
+# -- The built app's smoke test (#103) ---------------------------------------
+
+
+class _FakeWindow:
+    """Stands in for an app's window in main_window.run(), without
+    building another Tk root."""
+
+    fail = False
+
+    def __init__(self):
+        self.calls = []
+
+    def update(self):
+        self.calls.append("update")
+
+    def smoke_test(self):
+        self.calls.append("smoke_test")
+        if self.fail:
+            raise RuntimeError("missing")
+
+    def destroy(self):
+        self.calls.append("destroy")
+
+    def protocol(self, *args):
+        raise AssertionError("a smoke test never runs the main loop")
+
+
+def _run_smoke_test(monkeypatch, window_class):
+    from gui.common import main_window
+
+    windows = []
+
+    def make():
+        windows.append(window_class())
+        return windows[-1]
+
+    monkeypatch.setattr("sys.argv", ["px41explorer", "--smoke-test"])
+    with pytest.raises(SystemExit) as exit_info:
+        main_window.run(make, "PX41_Explorer")
+    return exit_info.value.code, windows[0].calls
+
+
+def test_the_smoke_test_draws_the_window_checks_it_and_quits(monkeypatch):
+    code, calls = _run_smoke_test(monkeypatch, _FakeWindow)
+    assert code == 0
+    assert calls == ["update", "smoke_test", "destroy"]
+
+
+def test_a_failed_smoke_test_exits_with_an_error(monkeypatch):
+    class Failing(_FakeWindow):
+        fail = True
+
+    code, calls = _run_smoke_test(monkeypatch, Failing)
+    assert code == 1
+    assert calls[-1] == "destroy", "the window is closed either way"
+
+
+def test_px41_explorers_smoke_test_loads_the_chip_models(app):
+    pytest.importorskip("pymcuprog")
+    app.smoke_test()  # raises if pymcuprog's AVR128DA models are missing

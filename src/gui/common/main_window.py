@@ -345,6 +345,11 @@ class MainWindow(ctk.CTk):
     def _before_close(self):
         """Called as the window closes, once the user has agreed to."""
 
+    def smoke_test(self):
+        """Checks what a build could have left out, for --smoke-test
+        (#103); raises if something is missing. The window itself is
+        already built by then."""
+
     # -- Mode ---------------------------------------------------------------
 
     @property
@@ -656,8 +661,32 @@ def _handle_startup_file_arg(app):
         app.state_files.open(sys.argv[1])
 
 
+SMOKE_TEST_OPTION = "--smoke-test"
+
+
+def _smoke_test(app, app_name: str) -> int:
+    """Draws the window, runs app.smoke_test() and closes it again, with
+    no questions: CI starts each built app this way (#103). Returns the
+    exit status, 0 if all went well."""
+    try:
+        app.update()
+        app.smoke_test()
+    except Exception:
+        logger.exception("%s smoke test failed", app_name)
+        if sys.stderr is not None:  # None in a windowed Windows build
+            import traceback
+
+            traceback.print_exc()
+        return 1
+    finally:
+        app.destroy()
+    logger.info("%s smoke test passed", app_name)
+    return 0
+
+
 def run(window_class, app_name: str):
-    """Builds `window_class` and runs it: the entry point of an app."""
+    """Builds `window_class` and runs it: the entry point of an app. With
+    --smoke-test, exits once the window is drawn instead (#103)."""
     app = window_class()
     logger.info(
         "%s %s starting (Python %s, %s)",
@@ -666,6 +695,8 @@ def run(window_class, app_name: str):
         platform.python_version(),
         platform.platform(),
     )
+    if SMOKE_TEST_OPTION in sys.argv[1:]:
+        sys.exit(_smoke_test(app, app_name))
     app.protocol("WM_DELETE_WINDOW", app.on_close)
     _handle_startup_file_arg(app)
     app.mainloop()

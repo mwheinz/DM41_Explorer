@@ -122,3 +122,25 @@ def test_write_flash_wants_a_whole_image():
     with Updi("/dev/fake", backend=FakeBackend()) as updi:
         with pytest.raises(UpdiError, match="128 KB"):
             updi.write_flash(b"\x00" * 100)
+
+
+def test_pymcuprog_has_a_model_of_each_chip():
+    """The built app's --smoke-test runs this (#103)."""
+    pytest.importorskip("pymcuprog")
+    from px41.updi import check_device_models
+
+    check_device_models()
+
+
+def test_a_missing_chip_model_is_an_updi_error(monkeypatch):
+    pytest.importorskip("pymcuprog")
+    from pymcuprog.deviceinfo import deviceinfo
+
+    from px41.updi import check_device_models
+
+    def missing(name):
+        raise ModuleNotFoundError(f"No module named '{name}'")
+
+    monkeypatch.setattr(deviceinfo, "getdeviceinfo", missing)
+    with pytest.raises(UpdiError, match="no model of the avr128da32"):
+        check_device_models()

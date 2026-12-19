@@ -1,9 +1,9 @@
-DM41_Explorer
-==============
+@APP@
+=============
 
 This folder is the complete application:
 
-  dm41explorer (or dm41explorer.exe on Windows)     <- run this
+  @EXE@ (or @EXE@.exe on Windows)     <- run this
   _internal/                                        <- required support
                                                         files (Python
                                                         runtime, bundled
@@ -29,7 +29,7 @@ https://github.com/mwheinz/DM41_Explorer
 License
 -------
 
-DM41_Explorer is free software: you can redistribute it and/or modify it
+@APP@ is free software: you can redistribute it and/or modify it
 under the terms of the GNU General Public License, version 3, as published by
 the Free Software Foundation. It is distributed in the hope that it will be
 useful, but WITHOUT ANY WARRANTY; without even the implied warranty of

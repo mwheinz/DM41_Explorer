@@ -51,6 +51,20 @@ def _pymcuprog():
     return Backend(), SessionConfig, ToolSerialConnection
 
 
+def check_device_models():
+    """Loads pymcuprog's model of each chip in DEVICES, or raises UpdiError.
+    pymcuprog imports them by name when a session starts, so a built app
+    can be missing them and fail only at a flash; the built app's
+    --smoke-test calls this (#103)."""
+    from pymcuprog.deviceinfo.deviceinfo import getdeviceinfo
+
+    for device in DEVICES:
+        try:
+            getdeviceinfo(device)
+        except Exception as e:  # ImportError, or pymcuprog's own
+            raise UpdiError(f"pymcuprog has no model of the {device}: {e}") from e
+
+
 class _Settings:
     """What SessionConfig and ToolSerialConnection hold, for a fake
     backend passed in by a test."""

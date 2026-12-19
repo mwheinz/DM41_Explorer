@@ -31,6 +31,7 @@ from gui.px41.connection_preferences import ConnectionPreferencesPage
 from gui.px41.firmware_menu import FirmwareMenu, FirmwareWindows
 from gui.px41.flash import Flash
 from gui.px41.transfer import Transfer
+from px41.updi import check_device_models
 
 APP_NAME = "PX41_Explorer"
 
@@ -71,6 +72,10 @@ class PX41ExplorerApp(MainWindow):
 
     def preference_pages(self) -> list:
         return [ConnectionPreferencesPage(self.config_store)]
+
+    def smoke_test(self):
+        """The flash needs pymcuprog's chip models, which a build can miss."""
+        check_device_models()
 
 
 def main():
