@@ -2,7 +2,13 @@ import json
 import os
 import platform
 import pytest
-from config import FONT_ROLES, OLD_DEFAULT_SERIAL_PORT, ProjectConfig, PX41Config
+from config import (
+    DEFAULT_BACKUP_FOLDER,
+    FONT_ROLES,
+    OLD_DEFAULT_SERIAL_PORT,
+    ProjectConfig,
+    PX41Config,
+)
 from memory import DeviceMode
 
 running_as_root = hasattr(os, "geteuid") and os.geteuid() == 0
@@ -664,3 +670,39 @@ def test_an_unknown_font_role_is_an_error(prefs_file):
         config.font_role("huge")
     with pytest.raises(ValueError):
         config.set_font_role("huge", "Helvetica", 12, False)
+
+
+# -- PX41_Explorer's flash backups (#107) --------------------------------------
+
+
+def test_flash_backups_default_to_ten_in_the_home_folder(px41_prefs_file):
+    config = PX41Config()
+    assert config.backup_folder == DEFAULT_BACKUP_FOLDER
+    assert config.backups_to_keep == 10
+
+
+def test_the_backup_settings_are_saved(px41_prefs_file, tmp_path):
+    config = PX41Config()
+    config.backup_folder = tmp_path / "backups"
+    config.backups_to_keep = 0  # keep them all
+    config.save()
+    reloaded = PX41Config()
+    reloaded.load()
+    assert reloaded.backup_folder == tmp_path / "backups"
+    assert reloaded.backups_to_keep == 0
+
+
+@pytest.mark.parametrize("folder", ["", "   ", 7, None])
+def test_a_bad_backup_folder_reads_as_the_default(px41_prefs_file, folder):
+    px41_prefs_file.write_text(json.dumps({"backup_folder": folder}))
+    config = PX41Config()
+    config.load()
+    assert config.backup_folder == DEFAULT_BACKUP_FOLDER
+
+
+@pytest.mark.parametrize("keep", [-1, "5", True, None, 2.5])
+def test_a_bad_backup_limit_reads_as_the_default(px41_prefs_file, keep):
+    px41_prefs_file.write_text(json.dumps({"backups_to_keep": keep}))
+    config = PX41Config()
+    config.load()
+    assert config.backups_to_keep == 10

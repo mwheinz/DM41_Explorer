@@ -18,9 +18,15 @@ the calculator. A flash is:
    is remembered in Preferences), the dialog goes on to set the clock
    with a loaded program (gui/px41/clock.py, #99).
 
-Each flash gets a folder under `backup_root` holding the recovery image
-and a report of every step, written as it goes, so a flash cut short
-still leaves them. Cancel works until the write starts.
+Each flash gets a folder in the backup folder (Preferences > Backups,
+#107) holding the recovery image and a report of every step, written as
+it goes, so a flash cut short still leaves them. If the folder can't be
+written, the flash stops before it touches the calculator. Cancel works
+until the write starts.
+
+From the start of the write until it reads back, the folder is marked to
+be kept (px41/backups.py); if it doesn't read back, the mark stays. When
+the flash ends, the backup folder is pruned to the newest N backups.
 """
 
 import datetime
@@ -34,10 +40,10 @@ from gui.common.dialog_common import ask_yes_no
 from gui.px41.transfer_dialog import TransferDialog
 from config import PreferencesError
 from px41 import Firmware, Updi, UpdiCancelled, UpdiError, flash_changes
+from px41 import backups
 
 logger = logging.getLogger(__name__)
 
-BACKUP_ROOT = Path.home() / "PX41_Explorer Backups"
 MAX_READS = 4  # reads of the flash before giving up on two agreeing
 PORT_WAIT = 30.0  # seconds to wait for the port after a switch move
 PORT_POLL = 0.5
@@ -73,7 +79,8 @@ CLOCK_OPTION = "Then set the calculator's clock"
 class Flash:
     """Flashes images for the main window `app`. The factories and
     `backup_root` are for tests: `updi_factory(port, is_cancelled=...)`
-    makes a UPDI session (px41.Updi), `find(explicit)` finds the port."""
+    makes a UPDI session (px41.Updi), `find(explicit)` finds the port, and
+    `backup_root` replaces the backup folder in Preferences."""
 
     def __init__(
         self,
@@ -87,7 +94,7 @@ class Flash:
         self.app = app
         self.updi_factory = updi_factory
         self.find = find
-        self.backup_root = Path(backup_root) if backup_root else BACKUP_ROOT
+        self.backup_root = Path(backup_root) if backup_root else None
         self._sleep = sleep or time.sleep
         self.dialog = None
         self.folder = None
@@ -112,9 +119,20 @@ class Flash:
             return None
         if not ask_yes_no(parent, TITLE, f"Flash {name} to the PX-41CX?\n\n{INTRO}"):
             return None
+        try:
+            self.folder = self._new_folder()
+        except OSError as e:
+            message = (
+                f"The backup folder {self.root()} can't be written, so nothing "
+                f"was flashed: a flash keeps the firmware it replaces there.\n\n"
+                f"{e}\n\nChoose another folder in Preferences > Backups."
+            )
+            logger.error(message)
+            messagebox.showerror("Not Flashed", message, parent=parent)
+            return None
         self.image, self.name, self.recovery = image, name, recovery
         self.written = False
-        self.folder = self._new_folder()
+        self.failed = False
         self._log(f"Flash of {name} (firmware {image.version}) started.")
         self.parent = parent
         dialog = self.dialog = TransferDialog(
@@ -139,10 +157,19 @@ class Flash:
             parent.after_idle(lambda: parent.winfo_exists() and parent.lift())
             parent.after_idle(lambda: parent.winfo_exists() and parent.focus_force())
 
+    def root(self) -> Path:
+        """The backup folder: Preferences > Backups (#107)."""
+        return self.backup_root or self.app.config_store.backup_folder
+
     def _new_folder(self) -> Path:
+        """This flash's folder in the backup folder, which is checked to be
+        writable first. Raises OSError."""
+        root = self.root()
+        backups.check_writable(root)
         stamp = datetime.datetime.now().strftime("%Y-%m-%d_%H%M%S")
-        folder = self.backup_root / stamp
-        folder.mkdir(parents=True, exist_ok=True)
+        folder = root / stamp
+        folder.mkdir(exist_ok=True)
+        (folder / backups.REPORT).touch()
         return folder
 
     def _log(self, line: str):
@@ -280,6 +307,9 @@ class Flash:
 
     def _write(self, data, name):
         self._log(f"Writing {name}.")
+        # Until it reads back, the recovery image may be needed: if the
+        # write fails or the app stops, this backup must survive pruning.
+        self._keep(f"Writing {name} hadn't been read back.")
         self.dialog.set_steps(WRITE_STEPS)
         self.dialog.set_cancellable(False)
 
@@ -303,22 +333,54 @@ class Flash:
                 f"The calculator doesn't hold {name}: two reads after the write "
                 "agree on something else. Flash the recovery image."
             )
+            self.failed = True
+            self._keep(message)
             self._log(message)
-            self.dialog.set_status(message, warning=True)
+            self.dialog.set_status(
+                f"{message}\n\nThis backup is kept, however many flashes follow.",
+                warning=True,
+            )
             self.dialog.set_primary("Flash Recovery Image", self._flash_recovery)
             return
         self._log(f"{name} written and read back: it matches.")
+        if not self.failed:
+            self._unkeep()
         self.written = True
         self._finish(f"Flashed {name}; it reads back as written.")
 
     def _flash_recovery(self):
         self._write(self.installed.data, "the recovery image")
 
+    def _keep(self, reason: str):
+        try:
+            backups.mark_kept(self.folder, reason)
+        except OSError as e:
+            self._log(f"Could not mark this backup to be kept: {e}")
+
+    def _unkeep(self):
+        try:
+            backups.unmark_kept(self.folder)
+        except OSError as e:
+            self._log(f"Could not unmark this backup: {e}")
+
+    def _prune(self):
+        """Deletes the oldest backups beyond the newest N (#107). A failure
+        goes in the report and the log, and never stops the flash."""
+        keep = self.app.config_store.backups_to_keep
+        removed, failed = backups.prune(self.root(), keep, current=self.folder)
+        if removed:
+            names = ", ".join(folder.name for folder in removed)
+            self._log(f"Deleted {len(removed)} old backup(s), keeping {keep}: {names}")
+        for folder, error in failed:
+            logger.warning("Could not delete old backup %s: %s", folder, error)
+            self._log(f"Could not delete old backup {folder.name}: {error}")
+
     # -- 3. Done --------------------------------------------------------------------
 
     def _finish(self, outcome: str):
         """Ends the flash. Every UPDI session resets the clock, so the
         clock step follows whatever the outcome, if it's ticked."""
+        self._prune()
         self._log(f"Done: {outcome}")
         status = f"{outcome}\n\nRecovery image and report: {self.folder}"
         self.app.set_status("Firmware flashed." if self.written else outcome)

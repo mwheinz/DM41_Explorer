@@ -11,10 +11,10 @@ import pytest
 pytest.importorskip("customtkinter")
 
 from config import ProjectConfig, PX41Config
-from gui.px41 import firmware_window, flash
+from gui.px41 import firmware_menu, firmware_window, flash
 from gui.px41.app import PX41ExplorerApp
 from gui.px41.firmware_menu import RECOVERY_LABEL
-from px41 import Firmware, UpdiError
+from px41 import Firmware, UpdiError, backups
 from px41 import firmware as fw
 from px41.updi import FLASH_SIZE
 from tests.px41_images import image
@@ -340,6 +340,129 @@ def test_the_firmware_menu_flashes_a_recovery_image(app, tmp_path, monkeypatch):
     monkeypatch.setattr(app.flash, "start", started)
     app.firmware.flash_recovery(path)
     assert started.call_args.kwargs == {"recovery": True}
+
+
+# -- The backup folder and its limit (#107) ------------------------------------
+
+
+@pytest.fixture
+def keep(app):
+    """Sets how many backups the shared app keeps, for one test."""
+    config = app.config_store
+    before = config.backups_to_keep
+
+    def set_keep(count):
+        config.backups_to_keep = count
+
+    yield set_keep
+    config.backups_to_keep = before
+
+
+def _old_backups(root, count):
+    """Backup folders left by earlier flashes, oldest first."""
+    folders = []
+    for day in range(1, count + 1):
+        folder = root / f"2020-01-{day:02d}_120000"
+        folder.mkdir(parents=True)
+        (folder / backups.RECOVERY_IMAGE).write_text(":00000001FF\n")
+        (folder / backups.REPORT).write_text("old\n")
+        folders.append(folder)
+    return folders
+
+
+def test_the_backup_folder_comes_from_preferences(app, tmp_path, monkeypatch):
+    app.flash.backup_root = None
+    monkeypatch.setattr(PX41Config, "backup_folder", tmp_path / "chosen")
+    _flash_through(app, _edited())
+    assert app.flash.folder.parent == tmp_path / "chosen"
+    assert (app.flash.folder / "installed.hex").exists()
+
+
+def test_a_folder_that_cant_be_written_stops_the_flash(app, calculator, tmp_path):
+    """A flash must never run without its recovery image."""
+    blocker = tmp_path / "not a folder"
+    blocker.write_text("")
+    app.flash.backup_root = blocker
+    with mock.patch.object(flash.messagebox, "showerror") as shown:
+        assert app.flash.start(_edited(), "edited.hex") is None
+    assert "can't be written" in shown.call_args.args[1]
+    assert not calculator.cleared  # no UPDI session started
+    assert app.flash.dialog is None or not app.flash.dialog.winfo_exists()
+
+
+def test_old_backups_beyond_the_limit_are_deleted(app, keep):
+    keep(3)
+    old = _old_backups(app.flash.backup_root, 5)
+    _flash_through(app, _edited())
+    remaining = backups.backups(app.flash.backup_root)
+    assert remaining == old[3:] + [app.flash.folder]
+    report = (app.flash.folder / "report.txt").read_text()
+    assert "Deleted 3 old backup(s)" in report
+
+
+def test_keep_all_deletes_nothing(app, keep):
+    keep(0)
+    old = _old_backups(app.flash.backup_root, 12)
+    _flash_through(app, _edited())
+    assert backups.backups(app.flash.backup_root) == old + [app.flash.folder]
+
+
+def test_a_good_flash_isnt_marked_to_be_kept(app, keep):
+    _flash_through(app, _edited())
+    assert not backups.is_kept(app.flash.folder)
+
+
+def test_a_write_that_doesnt_read_back_is_kept(app, calculator, keep):
+    keep(1)
+    wrong = bytearray(_edited().data)
+    wrong[0x2000] ^= 0xFF
+    calculator.reads = [None, None, bytes(wrong), bytes(wrong)]
+    dialog = app.flash.start(_edited(), "edited.hex")
+    _press(app, dialog, "Continue")
+    _wait_for(app, lambda: _primary(dialog) == "Flash Recovery Image")
+    assert "This backup is kept" in dialog._status.cget("text")
+    failed = app.flash.folder
+    assert backups.is_kept(failed)
+    dialog._primary.invoke()  # the recovery image goes back on
+    _wait_for(app, lambda: _done(dialog))
+    assert backups.is_kept(failed), "kept even after the recovery"
+
+
+def test_a_kept_backup_survives_later_flashes(app, keep):
+    keep(1)
+    kept = _old_backups(app.flash.backup_root, 2)[0]
+    backups.mark_kept(kept, "the write didn't read back")
+    _flash_through(app, _edited())
+    assert backups.backups(app.flash.backup_root) == [kept, app.flash.folder]
+
+
+def test_a_backup_that_cant_be_deleted_doesnt_stop_the_flash(app, keep, monkeypatch):
+    keep(1)
+    _old_backups(app.flash.backup_root, 2)
+    monkeypatch.setattr(
+        backups.shutil, "rmtree", mock.Mock(side_effect=PermissionError("in use"))
+    )
+    dialog = _flash_through(app, _edited())
+    assert dialog.error is None
+    report = (app.flash.folder / "report.txt").read_text()
+    assert "Could not delete old backup 2020-01-01_120000: in use" in report
+
+
+def test_the_recovery_dialog_starts_in_the_backup_folder(app, monkeypatch):
+    app.flash.backup_root.mkdir(parents=True)
+    with mock.patch.object(
+        firmware_menu.filedialog, "askopenfilename", return_value=""
+    ) as ask:
+        app.firmware.flash_recovery()
+    assert ask.call_args.kwargs["initialdir"] == str(app.flash.backup_root)
+
+
+def test_without_a_backup_folder_yet_the_system_chooses(app):
+    with mock.patch.object(
+        firmware_menu.filedialog, "askopenfilename", return_value=""
+    ) as ask:
+        app.firmware.flash_recovery()
+    assert "initialdir" not in ask.call_args.kwargs
 
 
 # -- Setting the clock afterwards (#99) ----------------------------------------

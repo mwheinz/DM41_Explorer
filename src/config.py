@@ -21,6 +21,11 @@ class PreferencesError(OSError):
     names the file; the underlying error is chained as __cause__."""
 
 
+# Where PX41_Explorer keeps a flash's recovery image, and how many of them,
+# until the user chooses otherwise (#107).
+DEFAULT_BACKUP_FOLDER = Path.home() / "PX41_Explorer Backups"
+DEFAULT_BACKUPS_TO_KEEP = 10
+
 # DM41_Explorer's default serial port before #106: a guess at a macOS name,
 # wrong on most computers. ProjectConfig.serial_port reads it as "".
 OLD_DEFAULT_SERIAL_PORT = "/dev/tty.usbmodem14101"
@@ -430,6 +435,10 @@ class PX41Config(ProjectConfig):
         "mode": DeviceMode.PX41CX.value,
         # Set the clock with a loaded program after a flash (#99).
         "set_clock_after_flash": True,
+        # Where each flash leaves its recovery image ("" for the default
+        # folder), and how many of those to keep (#107); 0 keeps them all.
+        "backup_folder": "",
+        "backups_to_keep": DEFAULT_BACKUPS_TO_KEEP,
     }
 
     @property
@@ -440,3 +449,29 @@ class PX41Config(ProjectConfig):
     @set_clock_after_flash.setter
     def set_clock_after_flash(self, value):
         self._prefs["set_clock_after_flash"] = bool(value)
+
+    @property
+    def backup_folder(self) -> Path:
+        """Where each flash makes its backup folder (#107). Empty, the
+        default, means DEFAULT_BACKUP_FOLDER, as does a bad value."""
+        value = self._prefs.get("backup_folder")
+        if not isinstance(value, str) or not value.strip():
+            return DEFAULT_BACKUP_FOLDER
+        return Path(value.strip()).expanduser()
+
+    @backup_folder.setter
+    def backup_folder(self, value):
+        self._prefs["backup_folder"] = str(value) if value else ""
+
+    @property
+    def backups_to_keep(self) -> int:
+        """How many flash backups to keep, newest first (#107); 0 keeps
+        them all. A bad value reads as the default."""
+        value = self._prefs.get("backups_to_keep", DEFAULT_BACKUPS_TO_KEEP)
+        if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+            return DEFAULT_BACKUPS_TO_KEEP
+        return value
+
+    @backups_to_keep.setter
+    def backups_to_keep(self, value):
+        self._prefs["backups_to_keep"] = max(0, int(value))

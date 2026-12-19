@@ -179,6 +179,88 @@ def test_the_connection_tab_saves_the_port(app, choice, saved):
         frame.destroy()
 
 
+def test_preferences_have_a_backups_tab(app):
+    assert [page.title for page in app.preference_pages()] == [
+        "Connection",
+        "Backups",
+    ]
+
+
+def _backups_page(app, config, opened=None):
+    from gui.px41.backup_preferences import BackupPreferencesPage
+
+    page = BackupPreferencesPage(config, open_folder=opened or mock.Mock())
+    frame = ctk.CTkFrame(app)
+    page.build(frame)
+    return page, frame
+
+
+def test_the_backups_tab_shows_the_defaults(app):
+    from config import DEFAULT_BACKUP_FOLDER
+
+    config = PX41Config()  # not saved: page.save() only sets it
+    page, frame = _backups_page(app, config)
+    try:
+        assert page._folder_var.get() == str(DEFAULT_BACKUP_FOLDER)
+        assert page._keep_var.get() == "10"
+        page.save()
+        assert config._prefs["backup_folder"] == "", "the default stays implicit"
+        assert config.backups_to_keep == 10
+    finally:
+        frame.destroy()
+
+
+def test_the_backups_tab_saves_a_folder_and_keep_all(app, tmp_path):
+    config = PX41Config()
+    page, frame = _backups_page(app, config)
+    try:
+        page._folder_var.set(str(tmp_path / "flash backups"))
+        page._keep_var.set("All")
+        page.save()
+        assert config.backup_folder == tmp_path / "flash backups"
+        assert config.backups_to_keep == 0
+    finally:
+        frame.destroy()
+
+
+def test_a_hand_edited_limit_stays_on_offer(app):
+    config = PX41Config()
+    config.backups_to_keep = 7
+    page, frame = _backups_page(app, config)
+    try:
+        assert page._keep_var.get() == "7"
+        page.save()
+        assert config.backups_to_keep == 7
+    finally:
+        frame.destroy()
+
+
+def test_open_backup_folder_shows_it(app, tmp_path):
+    config = PX41Config()
+    config.backup_folder = tmp_path
+    opened = mock.Mock()
+    page, frame = _backups_page(app, config, opened)
+    try:
+        page._open()
+        opened.assert_called_once_with(tmp_path)
+    finally:
+        frame.destroy()
+
+
+def test_open_backup_folder_before_the_first_flash(app, tmp_path):
+    config = PX41Config()
+    config.backup_folder = tmp_path / "not yet"
+    opened = mock.Mock()
+    page, frame = _backups_page(app, config, opened)
+    try:
+        with mock.patch("gui.px41.backup_preferences.messagebox.showinfo") as shown:
+            page._open()
+        opened.assert_not_called()
+        assert "first flash" in shown.call_args.args[1]
+    finally:
+        frame.destroy()
+
+
 def test_keyboard_shortcuts_have_a_calculator_section(app):
     [(title, shortcuts)] = app.device_shortcut_sections()
     assert title == "Calculator"

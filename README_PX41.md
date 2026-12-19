@@ -209,17 +209,31 @@ You can cancel until the write starts.
 
 ### Backups and recovery
 
-Every flash makes a new folder under `PX41_Explorer Backups` in your home
-folder, holding:
+Every flash makes a new folder, named for the date and time it started, in
+the backup folder (`PX41_Explorer Backups` in your home folder unless you
+choose another). It holds:
 
 - `installed.hex`, the firmware that was on the calculator before the flash;
 - `report.txt`, a record of each step.
 
 Both are written as the flash goes, so a flash that's cut short still leaves
-them.
+them. If the backup folder can't be written, the flash stops before it
+touches the calculator.
 
-If a flash goes wrong, choose **Firmware → Flash Recovery Image...** and pick
-that `installed.hex`.
+**Preferences → Backups** sets:
+
+- **Backup folder**, with **Browse...**, and **Open Backup Folder** to look
+  at it in Finder, Explorer or your file manager. Changing it doesn't move
+  the backups already made.
+- **Keep the last** *N* **backups**, 10 by default, or **All**. After each
+  flash, older backup folders are deleted. Only folders a flash made are
+  ever deleted, never anything else you keep there. The backup from a flash
+  whose write failed or didn't read back is always kept (it holds a `KEEP`
+  file), however many flashes follow; delete it yourself once you don't
+  need it.
+
+If a flash goes wrong, choose **Firmware → Flash Recovery Image...**, which
+opens in the backup folder, and pick that `installed.hex`.
 
 If the app can't, flash it by hand with Microchip's
 [pymcuprog](https://pypi.org/project/pymcuprog/), with the switch on FLASH
@@ -250,11 +264,13 @@ in DM41_Explorer and PX41_Explorer, and are described in
 The shortcuts every app shares are in [Keyboard
 Shortcuts](README_common.md#keyboard-shortcuts).
 
-### Preferences → Connection
+### Preferences → Connection and Backups
 
 PX41_Explorer keeps its own preferences, recent files and XROM libraries in
 `.px41_explorer.json` in your home folder, apart from DM41_Explorer's. Its
-Connection tab holds the [serial port](#the-serial-port).
+Connection tab holds the [serial port](#the-serial-port), and its Backups tab
+the flash [backup folder and how many backups to
+keep](#backups-and-recovery).
 
 ## Running from source
 

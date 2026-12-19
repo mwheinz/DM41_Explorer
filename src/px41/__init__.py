@@ -1,7 +1,8 @@
 """
 PX-41CX firmware (GitHub issue #96, step 4 of #87): reading and patching
 the firmware image, with no Tk, so PX41_Explorer's Firmware window (step 5)
-and tests share it. See firmware.py.
+and tests share it. See firmware.py, and backups.py for the folders a
+flash leaves behind (#107).
 """
 
 from .firmware import (

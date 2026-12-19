@@ -66,10 +66,14 @@ class FirmwareWindows:
 
     def flash_recovery(self, path=None):
         """Firmware > Flash Recovery Image...: puts an image back, typically
-        the installed.hex an earlier flash saved (#98)."""
-        path = path or filedialog.askopenfilename(
-            title="Flash Recovery Image", filetypes=HEX_TYPES
-        )
+        the installed.hex an earlier flash saved (#98). The file dialog
+        starts in the backup folder, if there is one yet (#107)."""
+        if not path:
+            folder = self.app.flash.root()
+            start = {"initialdir": str(folder)} if folder.is_dir() else {}
+            path = filedialog.askopenfilename(
+                title="Flash Recovery Image", filetypes=HEX_TYPES, **start
+            )
         if not path:
             return None
         try:
