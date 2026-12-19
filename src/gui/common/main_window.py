@@ -36,6 +36,7 @@ from gui.common import fonts
 from gui.common.fonts import font_for
 from gui.common.contrast import SECONDARY_TEXT, WARNING_TEXT, improve_theme_contrast
 from gui.common.device_mode import ModeSwitcher
+from gui.common.log_format import LogFormatter
 from gui.common.menus import MenuBar
 from gui.common.state_files import StateFiles
 from gui.common.tools_actions import XromLibraries
@@ -183,9 +184,9 @@ def _setup_logging(config_store, log_basename="dm41_explorer"):
         maxBytes=LOG_FILE_MAX_BYTES,
         backupCount=LOG_FILE_BACKUP_COUNT,
     )
-    file_handler.setFormatter(
-        logging.Formatter("%(asctime)s [%(levelname)s] %(name)s: %(message)s")
-    )
+    # Escapes control characters, so a library's NUL can't make the log a
+    # binary file (#114).
+    file_handler.setFormatter(LogFormatter())
     file_handler.setLevel(level)
 
     root_logger = logging.getLogger()
