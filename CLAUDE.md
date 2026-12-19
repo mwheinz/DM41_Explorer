@@ -131,7 +131,9 @@ its issue ("Part of #61.", "Fifth step of #61."). Wrap at ~72 columns.
     firmware to a backup folder, writes, and reads back, all in one
     `TransferDialog`. The folder and how many backups to keep are in
     Preferences > Backups (`backup_preferences.py`, #107); pruning is
-    `px41/backups.py`, which never deletes a folder marked `KEEP`. Every UPDI session clears the calculator's memory
+    `px41/backups.py`, which never deletes a folder marked `KEEP`.
+    Firmware > Read Installed Firmware... (#113) is `Flash.read()`: the
+    flash's read step alone, then the window opens on the saved read. Every UPDI session clears the calculator's memory
     and resets its clock; the user is warned, not made to save it.
     `clock.py` sets the clock (#99) by LOADing a state holding CLK
     (`px41/clock.py`), which waits at a PROMPT for R/S at the minute

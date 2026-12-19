@@ -13,7 +13,7 @@ pytest.importorskip("customtkinter")
 from config import ProjectConfig, PX41Config
 from gui.px41 import firmware_menu, firmware_window, flash
 from gui.px41.app import PX41ExplorerApp
-from gui.px41.firmware_menu import RECOVERY_LABEL
+from gui.px41.firmware_menu import READ_LABEL, RECOVERY_LABEL
 from px41 import Firmware, UpdiError, backups
 from px41 import firmware as fw
 from px41.updi import FLASH_SIZE
@@ -463,6 +463,121 @@ def test_without_a_backup_folder_yet_the_system_chooses(app):
     ) as ask:
         app.firmware.flash_recovery()
     assert "initialdir" not in ask.call_args.kwargs
+
+
+# -- Read Installed Firmware... (#113) -----------------------------------------
+
+
+def _read_through(app):
+    """Reads the installed firmware to the end, then closes the dialog."""
+    dialog = app.firmware.read_installed()
+    _press(app, dialog, "Continue")
+    _wait_for(app, lambda: _done(dialog))
+    return dialog
+
+
+def _close(app, dialog):
+    dialog.destroy()
+    for _ in range(3):
+        app.update()
+
+
+def test_the_firmware_menu_reads_the_installed_firmware(app):
+    labels = [
+        app.firmware_menu.menu.entrycget(i, "label")
+        for i in range(app.firmware_menu.menu.index("end") + 1)
+        if app.firmware_menu.menu.type(i) == "command"
+    ]
+    assert READ_LABEL in labels
+
+
+def test_a_read_warns_that_the_memory_is_erased(app, ask, calculator):
+    ask.return_value = False
+    assert app.firmware.read_installed() is None
+    assert "ERASES THE CALCULATOR'S MEMORY" in ask.call_args.args[2]
+    assert "Get State first" in ask.call_args.args[2]
+    assert not calculator.cleared
+
+
+def test_the_read_opens_in_a_firmware_window_once_closed(app, calculator):
+    dialog = _read_through(app)
+    assert dialog.error is None
+    assert calculator.writes == 0
+    path = app.flash.folder / "installed.hex"
+    assert Firmware.from_file(path).data == image().data
+    assert path.parent.parent == app.flash.backup_root
+    assert str(app.flash.folder) in dialog._status.cget("text")
+    assert app.firmware.windows == [], "not over the dialog"
+
+    _close(app, dialog)
+    [window] = app.firmware.windows
+    assert window.source_path == path.resolve()
+
+
+def test_the_read_is_a_backup_like_a_flashs(app, keep):
+    keep(1)
+    _old_backups(app.flash.backup_root, 2)
+    _close(app, _read_through(app))
+    assert backups.backups(app.flash.backup_root) == [app.flash.folder]
+    assert not backups.is_kept(app.flash.folder)
+    report = (app.flash.folder / "report.txt").read_text()
+    for line in ("Read of the installed firmware started", "Done"):
+        assert line in report
+
+
+def test_reads_that_disagree_are_read_again_for_a_read_too(app, calculator):
+    garbled = bytearray(image().data)
+    garbled[0x100] ^= 1
+    calculator.reads = [bytes(garbled), None, None]
+    _close(app, _read_through(app))
+    [window] = app.firmware.windows
+    assert window.source_path == (app.flash.folder / "installed.hex").resolve()
+    installed = Firmware.from_file(app.flash.folder / "installed.hex")
+    assert installed.data == image().data
+
+
+def test_a_damaged_read_is_not_opened(app, calculator):
+    calculator.flash[fw.SLOT_TABLE] = fw.EMPTY  # slot 0, an HP-41CX ROM
+    dialog = _read_through(app)
+    assert "looks damaged" in dialog._status.cget("text")
+    assert (app.flash.folder / "installed.hex").exists(), "kept to look at"
+    _close(app, dialog)
+    assert app.firmware.windows == []
+
+
+def test_cancelling_a_read_opens_nothing(app, calculator):
+    dialog = app.firmware.read_installed()
+    app.flash.find = lambda explicit: None  # waiting for the port...
+    app.flash._sleep = lambda seconds: time.sleep(0.05)
+    dialog._primary.invoke()
+    dialog.cancel()
+    _wait_for(app, lambda: _done(dialog))
+    _close(app, dialog)
+    assert app.firmware.windows == []
+
+
+def test_a_read_needs_a_writable_backup_folder(app, calculator, tmp_path):
+    blocker = tmp_path / "not a folder"
+    blocker.write_text("")
+    app.flash.backup_root = blocker
+    with mock.patch.object(flash.messagebox, "showerror") as shown:
+        assert app.firmware.read_installed() is None
+    assert shown.call_args.args[0] == "Not Read"
+    assert "can't be written" in shown.call_args.args[1]
+    assert not calculator.cleared
+
+
+def test_the_read_can_be_edited_and_flashed_back(app, calculator, ask):
+    _close(app, _read_through(app))
+    [window] = app.firmware.windows
+    edited = _edited()
+    app.flash.start(edited, "edited.hex")
+    dialog = app.flash.dialog
+    _press(app, dialog, "Continue")
+    _wait_for(app, lambda: _done(dialog))
+    assert bytes(calculator.flash) == bytes(edited.data)
+    _close(app, dialog)
+    assert app.firmware.windows == [window], "a flash opens no window"
 
 
 # -- Setting the clock afterwards (#99) ----------------------------------------

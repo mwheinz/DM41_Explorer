@@ -1,7 +1,8 @@
 """
 PX41_Explorer's Firmware menu (GitHub issue #97): Open Firmware Image...,
 which opens a PX-41CX firmware image in a Firmware window of its own
-(firmware_window.py), and the bookkeeping of the windows open.
+(firmware_window.py), Read Installed Firmware... (#113), which reads the
+calculator's and opens that, and the bookkeeping of the windows open.
 """
 
 import logging
@@ -15,6 +16,7 @@ from px41 import Firmware, FirmwareError
 logger = logging.getLogger(__name__)
 
 OPEN_LABEL = "Open Firmware Image..."
+READ_LABEL = "Read Installed Firmware..."
 RECOVERY_LABEL = "Flash Recovery Image..."
 
 
@@ -64,6 +66,12 @@ class FirmwareWindows:
         self.windows.append(window)
         return window
 
+    def read_installed(self):
+        """Firmware > Read Installed Firmware... (#113): reads the firmware
+        off the calculator (keeping it in the backup folder) and opens it
+        in a window, to edit and flash back."""
+        return self.app.flash.read(on_read=self.open)
+
     def flash_recovery(self, path=None):
         """Firmware > Flash Recovery Image...: puts an image back, typically
         the installed.hex an earlier flash saved (#98). The file dialog
@@ -100,6 +108,7 @@ class FirmwareMenu:
     def __init__(self, menubar, firmware: FirmwareWindows):
         menu = AppMenu(menubar, tearoff=0)
         menu.add_command(label=OPEN_LABEL, command=firmware.open, underline=0)
+        menu.add_command(label=READ_LABEL, command=firmware.read_installed, underline=0)
         menu.add_separator()
         menu.add_command(
             label=RECOVERY_LABEL, command=firmware.flash_recovery, underline=0

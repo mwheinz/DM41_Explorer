@@ -21,8 +21,8 @@ editing calculator memory, plus the PX-41CX's own USB link and firmware.
 - **Sets the calculator's clock** from the computer's, to the second.
 - **Edits firmware images:** which modules are installed and where, the Info
   lines, the date language and the power-off image.
-- **Flashes firmware** to the calculator, keeping a backup of the firmware it
-  replaces.
+- **Reads the calculator's firmware** to edit, and **flashes firmware** to it,
+  keeping a backup of the firmware it replaces.
 
 ## Connecting a PX-41CX
 
@@ -122,9 +122,18 @@ to the calculator.
 
 **Start from your own calculator's firmware.** The images built from Paxer
 Labs' public release files can be a different build from the one on your
-calculator. The safest image to customise is the read-back a flash saves (see
-[Backups and recovery](#backups-and-recovery)), which is exactly what your
-calculator runs.
+calculator. The safest image to customise is exactly what your calculator
+runs: choose **Firmware → Read Installed Firmware...**. It reads the firmware
+the same way a flash's first step does (with the switch on FLASH, then back on
+RUN), keeps it in the [backup folder](#backups-and-recovery), and opens it in
+a Firmware window when you close the dialog. Edit it, then use **Flash to
+PX-41CX...**.
+
+Like a flash, a read **erases the calculator's memory and resets its clock**:
+use **Get State** first to keep the memory, and leave *Then set the
+calculator's clock* ticked to set the clock afterwards. Every backup a flash
+saves (`installed.hex`) is such a read too, and can be opened with **Open
+Firmware Image...**.
 
 ### Info lines and date language
 
@@ -209,9 +218,9 @@ You can cancel until the write starts.
 
 ### Backups and recovery
 
-Every flash makes a new folder, named for the date and time it started, in
-the backup folder (`PX41_Explorer Backups` in your home folder unless you
-choose another). It holds:
+Every flash, and every Read Installed Firmware..., makes a new folder, named
+for the date and time it started, in the backup folder (`PX41_Explorer
+Backups` in your home folder unless you choose another). It holds:
 
 - `installed.hex`, the firmware that was on the calculator before the flash;
 - `report.txt`, a record of each step.

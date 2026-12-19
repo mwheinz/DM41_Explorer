@@ -27,6 +27,10 @@ until the write starts.
 From the start of the write until it reads back, the folder is marked to
 be kept (px41/backups.py); if it doesn't read back, the mark stays. When
 the flash ends, the backup folder is pruned to the newest N backups.
+
+Firmware > Read Installed Firmware... (#113) is step 1 alone, then step
+4: the read is kept in the backup folder like a flash's, and opened in a
+Firmware window when the dialog closes, to edit and flash back.
 """
 
 import datetime
@@ -75,6 +79,20 @@ CLOCK_STEPS = (
 )
 CLOCK_OPTION = "Then set the calculator's clock"
 
+READ_TITLE = "Read Installed Firmware"
+READ_INTRO = (
+    "Read the PX-41CX's firmware, to edit it and flash it back?\n\n"
+    "Reading the firmware ERASES THE CALCULATOR'S MEMORY and resets its "
+    "clock: every flashing session does, even one that only reads. To keep "
+    "the memory, cancel and use Get State first, then Send State after.\n\n"
+    "It takes a minute or two and two moves of the RUN/FLASH switch."
+)
+READ_ALONE_STEPS = (
+    "Set the switch to FLASH (the calculator leaves USB for a moment), then "
+    "click Continue. The app reads the installed firmware, keeps it in the "
+    "backup folder, and opens it in a Firmware window when you close this."
+)
+
 
 class Flash:
     """Flashes images for the main window `app`. The factories and
@@ -98,6 +116,9 @@ class Flash:
         self._sleep = sleep or time.sleep
         self.dialog = None
         self.folder = None
+        self.image = None
+        self.read_path = None  # a read to open when the dialog closes (#113)
+        self.on_read = None
 
     # -- Starting -----------------------------------------------------------------
 
@@ -117,28 +138,71 @@ class Flash:
             logger.error(message)
             messagebox.showerror("Not Flashed", message, parent=parent)
             return None
-        if not ask_yes_no(parent, TITLE, f"Flash {name} to the PX-41CX?\n\n{INTRO}"):
+        return self._begin(
+            parent,
+            TITLE,
+            f"Flash {name} to the PX-41CX?\n\n{INTRO}",
+            READ_STEPS,
+            f"Flash of {name} (firmware {image.version}) started.",
+            image=image,
+            name=name,
+            recovery=recovery,
+        )
+
+    def read(self, *, on_read=None, parent=None):
+        """Firmware > Read Installed Firmware... (#113): reads the installed
+        firmware into a backup folder, as a flash's first step does, and
+        when the dialog closes calls `on_read(path)` with the image saved,
+        to open it in a Firmware window. A damaged read isn't passed on."""
+        return self._begin(
+            parent or self.app,
+            READ_TITLE,
+            READ_INTRO,
+            READ_ALONE_STEPS,
+            "Read of the installed firmware started.",
+            on_read=on_read,
+        )
+
+    def _begin(
+        self,
+        parent,
+        title,
+        question,
+        steps,
+        started,
+        *,
+        image=None,
+        name=None,
+        recovery=False,
+        on_read=None,
+    ):
+        """Asks `question`, makes the backup folder, and opens the dialog
+        at step 1. `image` is None for a read alone."""
+        if not ask_yes_no(parent, title, question):
             return None
         try:
             self.folder = self._new_folder()
         except OSError as e:
+            what = "read" if image is None else "flashed"
             message = (
                 f"The backup folder {self.root()} can't be written, so nothing "
-                f"was flashed: a flash keeps the firmware it replaces there.\n\n"
-                f"{e}\n\nChoose another folder in Preferences > Backups."
+                f"was {what}: the installed firmware is always kept there "
+                f"first.\n\n{e}\n\nChoose another folder in Preferences > "
+                "Backups."
             )
             logger.error(message)
-            messagebox.showerror("Not Flashed", message, parent=parent)
+            messagebox.showerror(f"Not {what.title()}", message, parent=parent)
             return None
         self.image, self.name, self.recovery = image, name, recovery
+        self.on_read, self.read_path = on_read, None
         self.written = False
         self.failed = False
-        self._log(f"Flash of {name} (firmware {image.version}) started.")
+        self._log(started)
         self.parent = parent
         dialog = self.dialog = TransferDialog(
             parent,
-            TITLE,
-            READ_STEPS,
+            title,
+            steps,
             primary_text="Continue",
             on_primary=self._read_installed,
             option_text=CLOCK_OPTION,
@@ -156,6 +220,11 @@ class Flash:
         if parent.winfo_exists():
             parent.after_idle(lambda: parent.winfo_exists() and parent.lift())
             parent.after_idle(lambda: parent.winfo_exists() and parent.focus_force())
+        path, self.read_path = self.read_path, None
+        if path is not None and self.on_read is not None:
+            # After the lift above, so the new window ends up in front.
+            on_read = self.on_read
+            self.app.after_idle(lambda: on_read(path))
 
     def root(self) -> Path:
         """The backup folder: Preferences > Backups (#107)."""
@@ -256,6 +325,9 @@ class Flash:
             f"Installed firmware {self.installed.version} read from the "
             f"{device.upper()} and saved to {path} (the recovery image)."
         )
+        if self.image is None:
+            self._on_read_alone(path)
+            return
         regions, edit = flash_changes(self.installed, self.image)
         if not regions:
             self._log("The calculator already holds this image: nothing written.")
@@ -266,6 +338,22 @@ class Flash:
             self._finish("Not flashed. The installed firmware is unchanged.")
             return
         self._write(self.image.data, self.name)
+
+    def _on_read_alone(self, path):
+        """The end of Read Installed Firmware... (#113)."""
+        problems = self.installed.problems()
+        if problems:
+            message = "The firmware read looks damaged, so it isn't opened:\n\n"
+            message += "\n".join(problems)
+            logger.warning(message)
+            self._log(message.replace("\n\n", " ").replace("\n", "; "))
+            self._finish(message)
+            return
+        self.read_path = path
+        self._finish(
+            f"Read the installed firmware {self.installed.version}. It opens "
+            "in a Firmware window when you close this."
+        )
 
     def _confirm(self, regions, edit) -> bool:
         listing = "\n".join(f"  {r[0].upper()}{r[1:]}" for r in regions[:12])
@@ -382,7 +470,8 @@ class Flash:
         clock step follows whatever the outcome, if it's ticked."""
         self._prune()
         self._log(f"Done: {outcome}")
-        status = f"{outcome}\n\nRecovery image and report: {self.folder}"
+        kept = "Recovery image" if self.image is not None else "Firmware read"
+        status = f"{outcome}\n\n{kept} and report: {self.folder}"
         self.app.set_status("Firmware flashed." if self.written else outcome)
         set_clock = self.dialog.option
         self._remember_clock_option(set_clock)
