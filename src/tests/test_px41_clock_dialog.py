@@ -86,6 +86,9 @@ def app(_shared_app, ask, now):
     if setter.dialog is not None and setter.dialog.winfo_exists():
         setter.dialog.destroy()
     setter.dialog = None
+    # Lets Tk finish the closes, or later windows open slower and slower
+    # (see test_px41_firmware_window.py's app fixture).
+    _shared_app.update()
 
 
 def _wait_for(app, condition, seconds=5.0):

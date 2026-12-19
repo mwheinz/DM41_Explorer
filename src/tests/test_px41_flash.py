@@ -101,6 +101,9 @@ def app(_shared_app, calculator, tmp_path, ask):
     for window in list(_shared_app.firmware.windows):
         window.destroy()
     _shared_app.firmware.windows.clear()
+    # Lets Tk finish the closes, or later windows open slower and slower
+    # (see test_px41_firmware_window.py's app fixture).
+    _shared_app.update()
 
 
 def _wait_for(app, condition, seconds=10.0):

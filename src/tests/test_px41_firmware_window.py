@@ -43,6 +43,9 @@ def app(_shared_app):
     for window in list(_shared_app.firmware.windows):
         window.destroy()
     _shared_app.firmware.windows.clear()
+    # Lets Tk finish the closes. Without it each window opened after them
+    # was slower, and the file's tests went from 0.4 s to almost 4 s each.
+    _shared_app.update()
 
 
 @pytest.fixture

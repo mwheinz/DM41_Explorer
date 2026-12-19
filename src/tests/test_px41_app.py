@@ -66,6 +66,9 @@ def app(_shared_app):
         if dialog is not None and dialog.winfo_exists():
             dialog.destroy()
     _shared_app.transfer.dialog = None
+    # Lets Tk finish the closes, or later windows open slower and slower
+    # (see test_px41_firmware_window.py's app fixture).
+    _shared_app.update()
     _shared_app.config_store.serial_port = ""
     _shared_app.replace_memory(Memory(profile=_shared_app.profile))
     _shared_app.set_status("")
