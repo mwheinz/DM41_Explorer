@@ -37,7 +37,9 @@ else
 fi
 
 # --- Windows: MyIcon.ico, Linux: MyIcon.png (Pillow, any platform) ---
-python3 - <<'PY'
+# `python`, not `python3`: Windows has no `python3` (or only the Microsoft
+# Store alias, which isn't Python), and Pillow lives in the venv anyway.
+python - <<'PY'
 from PIL import Image
 
 src = Image.open("icon.png").convert("RGBA")
