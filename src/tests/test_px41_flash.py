@@ -508,6 +508,7 @@ def test_the_read_opens_in_a_firmware_window_once_closed(app, calculator):
     assert path.parent.parent == app.flash.backup_root
     assert str(app.flash.folder) in dialog._status.cget("text")
     assert app.firmware.windows == [], "not over the dialog"
+    assert app._status_label.cget("text") == "Installed firmware 0.905 read."
 
     _close(app, dialog)
     [window] = app.firmware.windows
@@ -540,6 +541,7 @@ def test_a_damaged_read_is_not_opened(app, calculator):
     calculator.flash[fw.SLOT_TABLE] = fw.EMPTY  # slot 0, an HP-41CX ROM
     dialog = _read_through(app)
     assert "looks damaged" in dialog._status.cget("text")
+    assert app._status_label.cget("text") == "The firmware read looks damaged."
     assert (app.flash.folder / "installed.hex").exists(), "kept to look at"
     _close(app, dialog)
     assert app.firmware.windows == []

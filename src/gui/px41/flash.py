@@ -347,12 +347,13 @@ class Flash:
             message += "\n".join(problems)
             logger.warning(message)
             self._log(message.replace("\n\n", " ").replace("\n", "; "))
-            self._finish(message)
+            self._finish(message, summary="The firmware read looks damaged.")
             return
         self.read_path = path
         self._finish(
             f"Read the installed firmware {self.installed.version}. It opens "
-            "in a Firmware window when you close this."
+            "in a Firmware window when you close this.",
+            summary=f"Installed firmware {self.installed.version} read.",
         )
 
     def _confirm(self, regions, edit) -> bool:
@@ -465,14 +466,18 @@ class Flash:
 
     # -- 3. Done --------------------------------------------------------------------
 
-    def _finish(self, outcome: str):
+    def _finish(self, outcome: str, summary: str = None):
         """Ends the flash. Every UPDI session resets the clock, so the
-        clock step follows whatever the outcome, if it's ticked."""
+        clock step follows whatever the outcome, if it's ticked. `outcome`
+        goes in the dialog; `summary`, if given, in the main window's
+        status bar instead, where the dialog's instructions make no sense."""
         self._prune()
         self._log(f"Done: {outcome}")
         kept = "Recovery image" if self.image is not None else "Firmware read"
         status = f"{outcome}\n\n{kept} and report: {self.folder}"
-        self.app.set_status("Firmware flashed." if self.written else outcome)
+        if self.written:
+            summary = "Firmware flashed."
+        self.app.set_status(summary or outcome)
         set_clock = self.dialog.option
         self._remember_clock_option(set_clock)
         clock = getattr(self.app, "clock", None)
