@@ -8,7 +8,10 @@ from `.dm41`/`.d41` state files. GitHub: `mwheinz/DM41_Explorer`. GPL-3.0.
 ## Environment and commands
 
 The project venv is `dm41-venv/`; plain `python`, `pytest` and `ruff` are not
-on PATH. Run everything from the repository root:
+on PATH. On Windows the venv's programs are in `dm41-venv/Scripts/` (e.g.
+`dm41-venv/Scripts/python.exe`), not `dm41-venv/bin/`; `python3` there is
+missing or the Microsoft Store alias, so scripts must call `python`. Run
+everything from the repository root:
 
 ```sh
 dm41-venv/bin/ruff format <changed .py files>   # CI gates on `ruff format --check .`
@@ -28,7 +31,11 @@ cd src && ../dm41-venv/bin/python -m tests.golden # regenerate golden.json
   (GUI tests `pytest.importorskip` CustomTkinter before importing it).
 - `src/build.sh [dm41] [px41]` builds the PyInstaller binaries (both apps
   by default, from `dm41explorer.spec` and `px41explorer.spec`); the release
-  workflow starts each with `--smoke-test` (#103).
+  workflow starts each with `--smoke-test` (#103). On Windows, run it in
+  Git Bash with `dm41-venv/Scripts` first on PATH; the apps land in
+  `src/dist/<exe>/<exe>.exe`. Each app logs to `~/<app>.log`
+  (`dm41_explorer.log`, `px41_explorer.log`) unless Preferences says
+  otherwise.
   `tools/make_screenshots.py` regenerates README screenshots;
   `tools/make_xrom_library.py` builds XROM library JSON.
 
@@ -45,8 +52,9 @@ cd src && ../dm41-venv/bin/python -m tests.golden # regenerate golden.json
   files in `docs/`. `docs/` holds permanent reference specs (memory format,
   flags, programs, key assignments, ...); keep those in sync when decoding
   changes. Reference issue numbers (`#61`) in code comments.
-- Windows is verified only by CI (the user has no Windows machine). Manual
-  visual checks on macOS/Linux are fine to ask for.
+- The user has a Windows 11 ARM64 machine (with a PX-41CX attached) as
+  well as macOS/Linux, so manual and hardware checks on any of them are
+  fine to ask for. Windows x64 is still verified only by CI.
 - `issues.json` is a scratch issue dump, and `_to_delete/` is junk; both are
   gitignored. Ignore them.
 
