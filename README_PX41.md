@@ -229,6 +229,8 @@ Both are written as the flash goes, so a flash that's cut short still leaves
 them. If the backup folder can't be written, the flash stops before it
 touches the calculator.
 
+![Preferences, Backups tab](resources/screenshots/px41_prefs_backups.png)
+
 **Preferences → Backups** sets:
 
 - **Backup folder**, with **Browse...**, and **Open Backup Folder** to look

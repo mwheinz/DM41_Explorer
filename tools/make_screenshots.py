@@ -20,6 +20,7 @@ screen's own pixel density, so a Retina Mac produces 2x images.
 """
 
 import argparse
+import json
 import shutil
 import subprocess
 import sys
@@ -95,7 +96,17 @@ PX41_SHOTS = {
     # Get State's dialog, waiting for the DUMP. No transfer is started.
     "px41_get_state": ("px41cx_known_state.px41", "Overview"),
     "px41_prefs_connection": ("px41cx_known_state.px41", "Overview"),
+    # The Backups tab (#107), showing PX41_SAMPLE_BACKUPS.
+    "px41_prefs_backups": ("px41cx_known_state.px41", "Overview"),
 }
+# The Preferences tab each "px41_prefs_*" picture shows.
+PX41_PREFS_TABS = {
+    "px41_prefs_connection": "Connection",
+    "px41_prefs_backups": "Backups",
+}
+# The backup folder the Backups picture shows: made up, so the picture
+# doesn't show the home folder of whoever takes it.
+PX41_SAMPLE_BACKUPS = "/Users/you/PX41_Explorer Backups"
 # What the PX-41CX's port looks like on a Mac with WCH's driver.
 PX41_SAMPLE_PORTS = ["/dev/cu.wchusbserial210", "/dev/cu.Bluetooth-Incoming-Port"]
 # The firmware image the "px41_firmware" picture opens, and the slot it
@@ -262,6 +273,7 @@ def main_px41(args):
     """PX41_Explorer's pictures (GitHub issue #104)."""
     from config import PX41Config
     from gui.px41.app import PX41ExplorerApp
+    from gui.px41.backup_preferences import BackupPreferencesPage
     from gui.px41.connection_preferences import ConnectionPreferencesPage
     from gui.px41.transfer import GET_STEPS
     from gui.px41.transfer_dialog import TransferDialog
@@ -270,7 +282,14 @@ def main_px41(args):
 
     scratch = scratch_folder({shot[0] for shot in PX41_SHOTS.values() if shot[0]})
     PX41Config.PREFS_FILE = scratch / "px41_prefs.json"
-    PX41Config.PREFS_FILE.write_text('{"log_directory": "%s"}' % (scratch / "logs"))
+    PX41Config.PREFS_FILE.write_text(
+        json.dumps(
+            {
+                "log_directory": str(scratch / "logs"),
+                "backup_folder": PX41_SAMPLE_BACKUPS,
+            }
+        )
+    )
     firmware_path = scratch / PX41_FIRMWARE_NAME
     firmware = px41_images.image()
     # The app's own icon as its power-off image (#102): the stock one is
@@ -281,7 +300,8 @@ def main_px41(args):
     app = PX41ExplorerApp()
     # The port list doesn't depend on what is plugged into this machine.
     app.preference_pages = lambda: [
-        ConnectionPreferencesPage(app.config_store, ports=lambda: PX41_SAMPLE_PORTS)
+        ConnectionPreferencesPage(app.config_store, ports=lambda: PX41_SAMPLE_PORTS),
+        BackupPreferencesPage(app.config_store),
     ]
     app.geometry("1080x768+40+40")
     app.lift()
@@ -313,14 +333,14 @@ def main_px41(args):
                 show_dialog(app, dialog)
                 grab(app, args.out / f"{name}.png")
                 close_dialog(app, dialog)
-            elif name == "px41_prefs_connection":
+            elif name in PX41_PREFS_TABS:
                 import customtkinter as ctk
 
                 dialog = app.show_preferences()
                 [tabs] = [
                     w for w in dialog.winfo_children() if isinstance(w, ctk.CTkTabview)
                 ]
-                tabs.set("Connection")
+                tabs.set(PX41_PREFS_TABS[name])
                 show_dialog(app, dialog)
                 grab(app, args.out / f"{name}.png")
                 close_dialog(app, dialog)
