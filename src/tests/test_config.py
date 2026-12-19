@@ -2,7 +2,7 @@ import json
 import os
 import platform
 import pytest
-from config import FONT_ROLES, ProjectConfig, PX41Config
+from config import FONT_ROLES, OLD_DEFAULT_SERIAL_PORT, ProjectConfig, PX41Config
 from memory import DeviceMode
 
 running_as_root = hasattr(os, "geteuid") and os.geteuid() == 0
@@ -302,11 +302,34 @@ def test_a_dm41_default_port_saved_by_px41_explorer_reads_as_automatic(
     """#93 wrote DM41_Explorer's default port into PX41_Explorer's file;
     nobody chose it, and it sent the first transfers to a port that wasn't
     the calculator's (#94)."""
-    stale = ProjectConfig.DEFAULT_PREFS["serial_port"]
+    stale = OLD_DEFAULT_SERIAL_PORT
     px41_prefs_file.write_text(json.dumps({"serial_port": stale}))
     config = PX41Config()
     config.load()
     assert config.serial_port == ""
+
+
+def test_dm41_explorer_finds_the_dm41l_by_default(prefs_file):
+    """#106: a new install finds the DM41L by its USB ID."""
+    assert ProjectConfig().serial_port == ""
+
+
+def test_dm41_explorers_old_default_port_reads_as_automatic(prefs_file):
+    """The old default, a guess at a macOS name, was saved in every
+    preferences file; nobody chose it (#106)."""
+    prefs_file.write_text(json.dumps({"serial_port": OLD_DEFAULT_SERIAL_PORT}))
+    config = ProjectConfig()
+    config.load()
+    assert config.serial_port == ""
+
+
+def test_a_port_chosen_for_dm41_explorer_is_kept(prefs_file):
+    config = ProjectConfig()
+    config.serial_port = "/dev/cu.usbserial-0001"
+    config.save()
+    reloaded = ProjectConfig()
+    reloaded.load()
+    assert reloaded.serial_port == "/dev/cu.usbserial-0001"
 
 
 def test_a_port_chosen_for_px41_explorer_is_kept(px41_prefs_file):

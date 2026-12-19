@@ -42,8 +42,9 @@ DATA = ROOT / "src" / "tests" / "data"
 DEFAULT_OUT = ROOT / "resources" / "screenshots"
 
 # Ports offered in the connection picture: made up, so the picture does not
-# depend on what is plugged into the machine that takes it.
-SAMPLE_PORTS = ["/dev/cu.usbmodem14101", "/dev/cu.Bluetooth-Incoming-Port"]
+# depend on what is plugged into the machine that takes it. The first has
+# the DM41L's USB ID (#106).
+SAMPLE_PORTS = ["/dev/cu.usbserial-0001", "/dev/cu.Bluetooth-Incoming-Port"]
 
 # name -> (state file or None, tab, mode, options)
 # options: "size" is the window size; "first_row" scrolls the Hex View so
@@ -346,11 +347,10 @@ def main():
 
     scratch = scratch_folder({shot[0] for shot in SHOTS.values() if shot[0]})
     ProjectConfig.PREFS_FILE = scratch / "prefs.json"
-    ProjectConfig.PREFS_FILE.write_text(
-        '{"log_directory": "%s", "serial_port": "%s"}'
-        % (scratch / "logs", SAMPLE_PORTS[0])
-    )
+    # The serial port stays Automatic, the default (#106).
+    ProjectConfig.PREFS_FILE.write_text('{"log_directory": "%s"}' % (scratch / "logs"))
     SerialManager.get_available_ports = lambda self: SAMPLE_PORTS
+    SerialManager.find_dm41l_ports = lambda self: SAMPLE_PORTS[:1]
 
     app = DM41ExplorerApp()
     app.geometry("1080x768+40+40")
@@ -477,9 +477,7 @@ def main():
             elif name == "connection":
                 from gui.dm41.port_dialog import PortSelectionDialog
 
-                dialog = PortSelectionDialog(
-                    app, app.connection.serial, default_port=SAMPLE_PORTS[0]
-                )
+                dialog = PortSelectionDialog(app, app.connection.serial)
                 dialog.geometry(
                     "+%d+%d" % (app.winfo_rootx() + 330, app.winfo_rooty() + 220)
                 )

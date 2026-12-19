@@ -63,29 +63,40 @@ Once the calculator is set to SERIAL CONSOLE mode and a USB connection is
 established with your computer, make sure DM41_Explorer is in **DM41L mode**
 (Preferences → General → Calculator model; the status bar shows the current
 one), then choose “Connect / Reconnect…” from the “Connect” menu (Ctrl+K or
-Cmd+K on macOS). A dialog box resembling the following will be displayed:
+Cmd+K on macOS).
+
+DM41_Explorer finds the DM41L by the USB ID of its USB-serial chip, a Silicon
+Labs CP2102 (`10C4:EA60`), and connects to it straight away. If no port has
+that ID, or more than one does, it shows a dialog like this one, with any port
+that could be the DM41L listed first and marked “(DM41L)”:
 
 ![Connection](resources/screenshots/connection.png)
 
-Choose the appropriate serial port and press the Connect button. If no state
-has been opened or changed, DM41_Explorer then reads the calculator's memory
-and shows it in the Overview tab. To read it again later, choose “Get State
-from DM41L” from the Connect menu.
+Choose the port and press the Connect button. If a port has the DM41L's USB
+ID but doesn't answer like a DM41L, the dialog comes back to say so: other
+devices use the same chip.
 
-#### Which serial port do I use?
+Once connected, if no state has been opened or changed, DM41_Explorer reads
+the calculator's memory and shows it in the Overview tab. To read it again
+later, choose “Get State from DM41L” from the Connect menu.
 
-If you are unsure which serial port to select, follow these steps to identify
-the correct one:
+#### If the DM41L isn't found
 
-1. Disconnect the calculator.
-2. Click the "Rescan" button.
-3. Note the available serial ports.
-4. Reconnect the calculator.
-5. Click "Rescan" again.
-6. Identify the newly listed serial port.
-
-Once a successful connection is established, DM41_Explorer will automatically
-save and preselect this port for future sessions.
+- **Check the cable.** Some USB cables only charge. With a charge-only cable,
+  or one that isn't seated properly, the computer doesn't see the calculator
+  at all.
+- **Turn the serial console on:** with the calculator off, press ON and C
+  together.
+- **Windows** needs Silicon Labs' CP210x USB to UART Bridge VCP driver.
+  Without it, Device Manager shows “CP2102 USB to UART Bridge Controller”
+  with a warning (code 28) and no COM port appears. Once the driver is
+  installed, the calculator appears as “Silicon Labs CP210x USB to UART
+  Bridge (COM4)” or similar.
+- **macOS** and **Linux** need no driver. On macOS the port is
+  `/dev/cu.usbserial-0001`; on Linux it is `/dev/ttyUSB0` or similar.
+- **Linux:** to open the port, your user must be in the group that owns it,
+  `dialout` on Debian and Ubuntu (`sudo usermod -aG dialout $USER`, then log
+  out and back in).
 
 ### Working in Disk-Based Mode
 
@@ -103,9 +114,13 @@ press CST, and select “USB Disk” from the calculator menu; the unit will app
 as a removable drive.  
 
 To load a state file into DM41_Explorer, select “Open State…” from the “File”
-menu; “Open Recent” lists the last ten state files you opened or saved. To
-transfer a state file back to the calculator, use the “Save State” command.
-Eject the disk from the computer when you are finished.
+menu; “Open Recent” lists the last ten state files you opened or saved. While
+the DM41X's disk is mounted, “Open State…” and “Save State As…” start in its
+`STATE` folder. DM41_Explorer recognises the disk by its name, `DM41X`, or by
+the calculator's quick reference, `HELP/41x.html`, on it. To transfer a state
+file back to the calculator, use the “Save State” command. Eject the disk from
+the computer when you are finished, before you leave USB disk mode on the
+calculator.
 
 The DM41X can store multiple state files. To load a particular state file onto
 the calculator, eject the device from the computer, press SETUP, select “File,”
@@ -151,9 +166,11 @@ Shortcuts](README_common.md#keyboard-shortcuts).
 
 These settings matter only for a DM41L connected over USB serial.
 
-- **Default serial port:** the port Connect offers first. DM41_Explorer also
-  remembers the last port that connected successfully. **Rescan Ports**
-  refreshes the list after you plug the calculator in.
+- **Default serial port:** **Automatic**, the default, finds the DM41L by its
+  USB ID each time you connect. A port chosen here is the one Connect offers
+  first, and DM41_Explorer then remembers the last port that connected
+  successfully. **Rescan Ports** refreshes the list after you plug the
+  calculator in.
 - **Baud rate:** leave this at 38400, the only speed the DM41L supports.
 - **Calculator console timeout (minutes):** DM41_Explorer sets the
   calculator's serial console timeout to this (its `ct` command) each time it

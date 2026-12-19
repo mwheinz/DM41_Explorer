@@ -748,14 +748,14 @@ def test_connect_menu_command_returns_before_the_dialog_blocks(dm41l_app):
 
     In DM41L mode: since phase 6, DM41X mode refuses the action outright
     and never reaches the dialog."""
-    with mock.patch.object(dm41l_app.connection, "_prompt_for_port") as prompt:
+    with mock.patch.object(dm41l_app.connection, "_connect_or_prompt") as prompt:
         dm41l_app.connection.show_connect_dialog()
         prompt.assert_not_called()
         deadline = time.time() + 2
         while not prompt.called and time.time() < deadline:
             dm41l_app.update()
             time.sleep(0.01)
-        prompt.assert_called_once_with(None)
+        prompt.assert_called_once_with()
 
 
 def _menu_index(menu, label):

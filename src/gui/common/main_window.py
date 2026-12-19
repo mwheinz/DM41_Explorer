@@ -345,6 +345,16 @@ class MainWindow(ctk.CTk):
     def _before_close(self):
         """Called as the window closes, once the user has agreed to."""
 
+    def state_file_folder(self):
+        """The folder Open State... and Save State As... start in, or None
+        to leave it to the system's file dialog."""
+        return None
+
+    def saved_state_note(self, path) -> str:
+        """A note added to "Memory state written to ..." after a save to
+        `path`, or ""."""
+        return ""
+
     def smoke_test(self):
         """Checks what a build could have left out, for --smoke-test
         (#103); raises if something is missing. The window itself is

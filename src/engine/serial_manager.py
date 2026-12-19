@@ -9,6 +9,7 @@ import logging
 import serial
 import serial.tools.list_ports
 
+from engine.usb_ports import DM41L_USB_ID, ports_with_id
 from memory import DM41L, DeviceProfile
 
 logger = logging.getLogger(__name__)
@@ -50,6 +51,18 @@ class SerialManager:
         except Exception as e:
             logger.error("Hardware discovery failed: %s", (e))
             return []
+
+    def find_dm41l_ports(self):
+        """The ports whose USB ID is the DM41L's (#106), sorted by name.
+        The ID is Silicon Labs' generic CP2102 one, so a match could be
+        another device: connecting confirms it with the battery command."""
+        try:
+            ports = ports_with_id(DM41L_USB_ID)
+        except Exception as e:
+            logger.error("Hardware discovery failed: %s", e)
+            return []
+        logger.info("Found %d port(s) with the DM41L's USB ID.", len(ports))
+        return ports
 
     def connect(self, port, baudrate=38400):
         """Establishes connection and starts the communication thread."""

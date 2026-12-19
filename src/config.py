@@ -21,6 +21,10 @@ class PreferencesError(OSError):
     names the file; the underlying error is chained as __cause__."""
 
 
+# DM41_Explorer's default serial port before #106: a guess at a macOS name,
+# wrong on most computers. ProjectConfig.serial_port reads it as "".
+OLD_DEFAULT_SERIAL_PORT = "/dev/tty.usbmodem14101"
+
 # The font roles stored as "font_<role>" -- see gui/common/fonts.py (GitHub issue
 # #61).
 FONT_ROLES = ("ui", "small", "title", "mono")
@@ -85,7 +89,8 @@ class ProjectConfig:
         "mode": DEFAULT_MODE.value,
         "baudrate": 38400,  # The only speed the DM41L currently supports.
         "console_timeout_minutes": 10,
-        "serial_port": "/dev/tty.usbmodem14101",  # MacOS default(?)
+        # Empty: find the DM41L by its USB ID (#106).
+        "serial_port": "",
         "logging_level": "INFO",
         "log_directory": str(Path.home()),
         "appearance_mode": "System",  # "System", "Light", "Dark"
@@ -124,7 +129,6 @@ class ProjectConfig:
     # Settings read and written as stored (see _Pref).
     baudrate = _Pref()
     console_timeout_minutes = _Pref()
-    serial_port = _Pref()
     logging_level = _Pref()
     appearance_mode = _Pref()
     color_theme = _Pref()
@@ -177,6 +181,22 @@ class ProjectConfig:
             raise PreferencesError(
                 f"Could not save preferences to {self.PREFS_FILE}: {e}"
             ) from e
+
+    @property
+    def serial_port(self) -> str:
+        """The calculator's serial port, or "" to find it by its USB ID:
+        the DM41L's (#106) or the PX-41CX's (#94).
+
+        DM41_Explorer's default was once a guess, /dev/tty.usbmodem14101,
+        which every preferences file saved before #106 holds unless the
+        user connected somewhere else. Nobody chose it, so it reads as ""
+        (#94 found it in PX41_Explorer's file too)."""
+        port = self._prefs.get("serial_port") or ""
+        return "" if port == OLD_DEFAULT_SERIAL_PORT else port
+
+    @serial_port.setter
+    def serial_port(self, value):
+        self._prefs["serial_port"] = value or ""
 
     @property
     def mode(self) -> DeviceMode:
@@ -408,26 +428,9 @@ class PX41Config(ProjectConfig):
     DEFAULT_PREFS = {
         **ProjectConfig.DEFAULT_PREFS,
         "mode": DeviceMode.PX41CX.value,
-        # Empty: find the calculator by its USB ID (#94).
-        "serial_port": "",
         # Set the clock with a loaded program after a flash (#99).
         "set_clock_after_flash": True,
     }
-
-    @property
-    def serial_port(self) -> str:
-        """The PX-41CX's port, or "" to find it by its USB ID (#94).
-
-        A file saved by PX41_Explorer before #94 holds DM41_Explorer's
-        default port, which #93 left in place; it was never chosen, so it
-        reads as "" rather than sending a transfer to a port that isn't
-        the calculator's."""
-        port = self._prefs.get("serial_port") or ""
-        return "" if port == ProjectConfig.DEFAULT_PREFS["serial_port"] else port
-
-    @serial_port.setter
-    def serial_port(self, value):
-        self._prefs["serial_port"] = value or ""
 
     @property
     def set_clock_after_flash(self) -> bool:

@@ -1,8 +1,15 @@
 """
 The DM41L serial connection, as the main window drives it (GitHub issue
-#77): the Connect menu's actions, the port dialog, the startup sequence a
-new connection runs (battery -> console timeout -> time -> memory state),
-and the pump that runs CommandEngine on the Tk main loop.
+#77): the Connect menu's actions, finding the DM41L's port (#106), the port
+dialog, the startup sequence a new connection runs (battery -> console
+timeout -> time -> memory state), and the pump that runs CommandEngine on
+the Tk main loop.
+
+With the port preference on Automatic (empty), Connect looks for ports with
+the DM41L's USB ID: it connects to the only one without asking, and shows
+the port dialog when there are none or several. A port that answers to
+the ID but not to the battery command goes to the dialog too. With a port
+chosen in Preferences, Connect always shows the dialog, that port first.
 
 `Connection` owns the SerialManager and CommandEngine. It talks to the main
 window only through a few of its methods -- the status bar, the open
@@ -12,6 +19,7 @@ engine pump, so the serial port can be closed directly from any of them.
 """
 
 import logging
+import platform
 from datetime import datetime
 from tkinter import messagebox
 
@@ -34,6 +42,35 @@ logger = logging.getLogger(__name__)
 # How often the engine pump drains the serial input.
 ENGINE_POLL_MS = 50
 
+PLATFORM_SYSTEM = platform.system()
+
+
+def not_found_message(system: str = PLATFORM_SYSTEM) -> str:
+    """What the port dialog says when no port has the DM41L's USB ID."""
+    message = (
+        "No DM41L was found. Check that it is plugged in with a data cable "
+        "(some cables only charge) and that its serial console is on: with "
+        "the calculator off, press ON and C together."
+    )
+    if system == "Windows":
+        message += (
+            " Windows also needs Silicon Labs' CP210x driver; without it the "
+            "calculator gets no COM port."
+        )
+    return message + " You can also choose a port below."
+
+
+def connect_failed_message(port: str, error: str, system: str = PLATFORM_SYSTEM):
+    """What the port dialog says when `port` could not be opened."""
+    message = f"Connection to '{port}' failed: {error}"
+    if system == "Linux" and ("Permission denied" in error or "Errno 13" in error):
+        message += (
+            " On Linux your user must be in the group that owns the port "
+            "(dialout on Debian and Ubuntu, uucp on Arch and Fedora): "
+            "add it, then log out and back in."
+        )
+    return message
+
 
 class Connection:
     """The serial connection to a DM41L, for the main window `app`."""
@@ -45,6 +82,9 @@ class Connection:
         self.app = app
         self.serial = SerialManager()
         self.engine = CommandEngine(self.serial)
+        # The last port connected to this session, which the port dialog
+        # offers first when the preference is Automatic.
+        self._last_port = None
 
     # -- Engine pump ------------------------------------------------------
 
@@ -114,14 +154,32 @@ class Connection:
         # to the new window: the dialog shows, but can't be clicked or
         # closed, and the app gets the spinning beachball. Returning from the
         # menu command first lets the dialog run in the normal event loop.
-        self.app.after(
-            self.CONNECT_DIALOG_DELAY_MS, lambda: self._prompt_for_port(None)
-        )
+        self.app.after(self.CONNECT_DIALOG_DELAY_MS, self._connect_or_prompt)
+
+    def _connect_or_prompt(self):
+        """Connects to the DM41L's port if the preference is Automatic and
+        exactly one port has its USB ID; otherwise asks for one."""
+        if self.app.config_store.serial_port:
+            self._prompt_for_port(None)
+            return
+        self.app.set_status("Looking for the DM41L...")
+        matches = self.serial.find_dm41l_ports()
+        if len(matches) == 1:
+            self._connect_and_verify(matches[0])
+        elif matches:
+            self._prompt_for_port(
+                "Several ports could be the DM41L; they are listed first. Choose one."
+            )
+        else:
+            self._prompt_for_port(not_found_message())
 
     def _prompt_for_port(self, message):
         config = self.app.config_store
         dialog = PortSelectionDialog(
-            self.app, self.serial, default_port=config.serial_port, message=message
+            self.app,
+            self.serial,
+            default_port=config.serial_port or self._last_port,
+            message=message,
         )
         self.app.wait_window(dialog)
         if dialog.result:
@@ -154,17 +212,23 @@ class Connection:
         success, message = self.serial.connect(port, baudrate=config.baudrate)
         if not success:
             self.app.set_status(self.app.idle_status())
-            self._prompt_for_port(f"Connection to '{port}' failed: {message}")
+            self._prompt_for_port(connect_failed_message(port, message))
             return
 
-        config.serial_port = port
-        try:
-            config.save()
-        except Exception as e:
-            logger.error("Could not save preferences to %s: %s", config.PREFS_FILE, e)
-            messagebox.showerror(
-                "Could not save preferences", f"{config.PREFS_FILE}, {e}"
-            )
+        self._last_port = port
+        # A port chosen in Preferences follows the last one that worked.
+        # Automatic stays Automatic: it finds the DM41L wherever it is.
+        if config.serial_port and config.serial_port != port:
+            config.serial_port = port
+            try:
+                config.save()
+            except Exception as e:
+                logger.error(
+                    "Could not save preferences to %s: %s", config.PREFS_FILE, e
+                )
+                messagebox.showerror(
+                    "Could not save preferences", f"{config.PREFS_FILE}, {e}"
+                )
         self.app.set_status(f"Connected to {port} -- verifying...")
 
         self._execute_command(

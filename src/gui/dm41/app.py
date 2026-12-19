@@ -7,13 +7,16 @@ DM41_Explorer: a CustomTkinter GUI for DM41-series calculator memory states.
 - `connection` (gui/dm41/connection.py): the DM41L serial connection;
 - the Connect menu and its shortcuts (gui/dm41/connect_menu.py);
 - the battery and calculator-clock fields of the status bar;
-- the Connection tab of Preferences (gui/dm41/connection_preferences.py).
+- the Connection tab of Preferences (gui/dm41/connection_preferences.py);
+- a mounted DM41X's disk, where Open State... and Save State As... start
+  (engine/dm41x_disk.py, #106).
 
 gui/app.py is the entry point that runs it.
 """
 
 import customtkinter as ctk
 
+from engine import dm41x_disk
 from gui.common import main_window
 from gui.common.fonts import font_for
 from gui.common.main_window import MainWindow
@@ -74,6 +77,22 @@ class DM41ExplorerApp(MainWindow):
         (a state loaded, a mode changed), rather than reporting the
         absence of a connection the app would refuse to make anyway."""
         return "Not connected" if self.mode.supports_serial else ""
+
+    # -- A DM41X's USB disk (#106) ------------------------------------------
+
+    def state_file_folder(self):
+        """The state folder of a mounted DM41X's disk, if there is one."""
+        disks = dm41x_disk.find_disks()
+        return dm41x_disk.state_folder(disks[0]) if disks else None
+
+    def saved_state_note(self, path) -> str:
+        if dm41x_disk.disk_holding(path, dm41x_disk.find_disks()) is None:
+            return ""
+        return (
+            "This file is on the DM41X's disk. Eject the disk from this "
+            "computer before you leave USB disk mode on the calculator, so "
+            "the file is written completely."
+        )
 
     # -- Menus, shortcuts and Preferences -----------------------------------
 

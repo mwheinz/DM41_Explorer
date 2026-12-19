@@ -99,6 +99,11 @@ its issue ("Part of #61.", "Fifth step of #61."). Wrap at ~72 columns.
   `px41_link.py` is the PX-41CX's COM DUMP/LOAD over USB serial (#94): no
   Tk, no logging, raises `PX41LinkError`; tests drive it with a fake port
   and clock. The `tools/px41_*.py` experiment tools share its code.
+  `usb_ports.py` finds ports by USB ID for both apps (#106): the DM41L's
+  CP2102 `10C4:EA60` (Silicon Labs' generic ID, so the battery command
+  confirms it), the PX-41CX's CH340 `1A86:7522`. `dm41x_disk.py` finds a
+  mounted DM41X disk (named `DM41X`, or holding `HELP/41x.html`), where
+  DM41_Explorer's Open/Save As start.
 - `gui/` -- CustomTkinter app, one module per tab/dialog, split so a
   second app (PX41_Explorer, #87) can share the window (#91).
   `gui/app.py` is only the entry point; it runs `gui/dm41/app.py`.

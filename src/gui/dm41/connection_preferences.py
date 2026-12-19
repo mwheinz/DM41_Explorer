@@ -2,6 +2,9 @@
 DM41_Explorer's Connection tab in Preferences: the default serial port, the
 baud rate and the DM41L's console timeout (GitHub issues #43 and #91).
 
+The port is Automatic by default (#106): Connect finds the DM41L by its USB
+ID. A port chosen here is the one Connect offers first.
+
 The shared Preferences dialog (gui/common/preferences_dialog.py) builds the tabs
 every app has, then any pages the main window adds through its
 preference_pages() hook. A page has a `title`, builds its widgets in
@@ -13,12 +16,17 @@ import logging
 
 import customtkinter as ctk
 
+from gui.common.contrast import SECONDARY_TEXT
+from gui.common.fonts import font_for
+
 logger = logging.getLogger(__name__)
 
 # The console timeout choices, in minutes. 10 is the default (config.py),
 # so it has to be one of them, or a new install shows a value that can't be
 # chosen again once changed.
 CONSOLE_TIMEOUTS = ["1", "2", "3", "4", "5", "10"]
+
+AUTOMATIC = "Automatic"
 
 
 class ConnectionPreferencesPage:
@@ -31,26 +39,31 @@ class ConnectionPreferencesPage:
         self._config = config
         self._serial_manager = serial_manager
 
+    def _port_options(self):
+        """Automatic, then the computer's ports, with the saved port first
+        among them if it isn't plugged in now."""
+        current = self._config.serial_port
+        ports = self._serial_manager.get_available_ports()
+        if current and current not in ports:
+            ports = [current] + ports
+        return [AUTOMATIC] + ports
+
     def build(self, tab):
         ctk.CTkLabel(tab, text="Default serial port:").pack(
             anchor="w", padx=8, pady=(12, 4)
         )
-
-        ports = self._serial_manager.get_available_ports()
-        current_port = self._config.serial_port
-        options = (
-            ports
-            if current_port in ports
-            else ([current_port] + ports if current_port else ports)
-        )
-        if not options:
-            options = [""]
-
-        self._port_var = ctk.StringVar(value=current_port or options[0])
+        self._port_var = ctk.StringVar(value=self._config.serial_port or AUTOMATIC)
         self._port_menu = ctk.CTkOptionMenu(
-            tab, values=options, variable=self._port_var
+            tab, values=self._port_options(), variable=self._port_var
         )
-        self._port_menu.pack(anchor="w", padx=8, pady=(0, 12), fill="x")
+        self._port_menu.pack(anchor="w", padx=8, pady=(0, 4), fill="x")
+        ctk.CTkLabel(
+            tab,
+            text="Automatic finds the DM41L by its USB ID.",
+            justify="left",
+            text_color=SECONDARY_TEXT,
+            font=font_for("small"),
+        ).pack(anchor="w", padx=8, pady=(0, 12))
 
         ctk.CTkButton(tab, text="Rescan Ports", command=self._rescan_ports).pack(
             anchor="w", padx=8
@@ -81,13 +94,11 @@ class ConnectionPreferencesPage:
         ).pack(anchor="w", padx=8, fill="x")
 
     def _rescan_ports(self):
-        ports = self._serial_manager.get_available_ports()
-        if ports:
-            self._port_menu.configure(values=ports)
-            self._port_var.set(ports[0])
+        self._port_menu.configure(values=self._port_options())
 
     def save(self):
-        self._config.serial_port = self._port_var.get()
+        value = self._port_var.get()
+        self._config.serial_port = "" if value == AUTOMATIC else value
         try:
             self._config.baudrate = int(self._baud_var.get())
             self._config.console_timeout_minutes = int(self._timeout_var.get())

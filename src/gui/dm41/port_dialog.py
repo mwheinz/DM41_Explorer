@@ -1,5 +1,6 @@
 """
-Modal dialog for choosing a serial port to connect to the DM41L.
+Modal dialog for choosing a serial port to connect to the DM41L. Ports with
+the DM41L's USB ID come first, marked (#106).
 """
 
 import platform
@@ -11,6 +12,24 @@ from gui.common.contrast import WARNING_TEXT
 PLATFORM_SYSTEM = platform.system()
 
 DIALOG_WIDTH = 420
+DM41L_MARK = " (DM41L)"
+
+
+def port_choices(ports, dm41l_ports) -> list:
+    """The dialog's choices, as (label, port): the ports with the DM41L's
+    USB ID first, marked, then the others, each in the order given."""
+    marked = [(f"{port}{DM41L_MARK}", port) for port in dm41l_ports]
+    return marked + [(port, port) for port in ports if port not in dm41l_ports]
+
+
+def preselected_port(ports, dm41l_ports, default_port):
+    """The port the dialog selects first: `default_port` if it is there,
+    or else the first with the DM41L's USB ID, or else the first port."""
+    if default_port and (default_port in ports or default_port in dm41l_ports):
+        return default_port
+    if dm41l_ports:
+        return dm41l_ports[0]
+    return ports[0] if ports else None
 
 
 class PortSelectionDialog(ctk.CTkToplevel):
@@ -34,6 +53,7 @@ class PortSelectionDialog(ctk.CTkToplevel):
         self._serial_manager = serial_manager
         self.result = None
         self._default_port = default_port
+        self._port_by_label = {}
 
         if message:
             ctk.CTkLabel(
@@ -73,19 +93,24 @@ class PortSelectionDialog(ctk.CTkToplevel):
     def _populate_ports(self):
         """Refreshes the dropdown options with current available ports."""
         ports = self._serial_manager.get_available_ports()
+        dm41l_ports = self._serial_manager.find_dm41l_ports()
+        choices = port_choices(ports, dm41l_ports)
+        self._port_by_label = dict(choices)
 
-        if not ports:
+        if not choices:
             self._port_menu.configure(values=["No ports found"], state="disabled")
             self._selected_port.set("")
             return
 
-        self._port_menu.configure(values=ports, state="normal")
-
-        preselect = self._default_port if self._default_port in ports else ports[0]
-        self._selected_port.set(preselect)
+        self._port_menu.configure(
+            values=[label for label, _ in choices], state="normal"
+        )
+        preselect = preselected_port(ports, dm41l_ports, self._default_port)
+        label = next(label for label, port in choices if port == preselect)
+        self._selected_port.set(label)
 
     def _on_connect(self):
-        port = self._selected_port.get()
+        port = self._port_by_label.get(self._selected_port.get())
         if port:
             self.result = port
             self.grab_release()

@@ -46,6 +46,8 @@ On a calculator a few days old:
 /STATE    memorylost.d41                         (the default folder for state files)
 ```
 
+The volume is named `DM41X`; on macOS it mounts at `/Volumes/DM41X`. DM41_Explorer takes a mounted volume for a DM41X's disk if it has that name or holds `/HELP/41x.html` (Windows gives it a drive letter, with no name in the path), and starts its state-file dialogs in `/STATE` (#106).
+
 `/PROG`, `/KEYS`, `/RAM` and `/SCREENS` did not exist yet; the calculator creates them when it first saves into them. `/BACKUP` is not in the manual's list of special directories, but Create Full Backup writes there. macOS adds `._*` files and a `.fseventsd/` folder of its own.
 
 ### What a `.d41` state records

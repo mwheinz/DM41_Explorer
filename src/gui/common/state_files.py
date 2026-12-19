@@ -108,10 +108,17 @@ class StateFiles:
         path = filedialog.asksaveasfilename(
             defaultextension=extension,
             filetypes=save_filetypes(extension),
+            **self._start_folder(),
         )
         if not path:
             return
         self._write(path)
+
+    def _start_folder(self) -> dict:
+        """The file dialog's initialdir, if the app has a folder to start
+        in (MainWindow.state_file_folder(): a DM41X's disk, #106)."""
+        folder = self.app.state_file_folder()
+        return {"initialdir": str(folder)} if folder else {}
 
     def header_for(self, path) -> str:
         """The header, and so the layout, a state saved to `path` gets: the
@@ -142,7 +149,11 @@ class StateFiles:
         logger.info("State saved to %s", path)
         app.show_saved_as(path)
         app.menus.remember_recent_file(path)
-        messagebox.showinfo("Saved", f"Memory state written to {path}")
+        message = f"Memory state written to {path}"
+        note = app.saved_state_note(path)
+        if note:
+            message += f"\n\n{note}"
+        messagebox.showinfo("Saved", message)
 
     # -- Opening ----------------------------------------------------------
 
@@ -150,7 +161,9 @@ class StateFiles:
         """File > Open State..."""
         if not self.app.confirm_discard("load a different state"):
             return
-        path = filedialog.askopenfilename(filetypes=STATE_FILETYPES)
+        path = filedialog.askopenfilename(
+            filetypes=STATE_FILETYPES, **self._start_folder()
+        )
         if not path:
             return
         self.load(path)

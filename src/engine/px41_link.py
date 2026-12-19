@@ -38,12 +38,11 @@ import time
 from typing import Callable, List, Optional, Tuple
 
 import serial
-from serial.tools import list_ports
 
+from engine.usb_ports import PX41_USB_ID, all_ports, ports_with_id
 from memory import Memory, PX41CX
 
 BAUD = 115200
-PX41_USB_ID = (0x1A86, 0x7522)  # the WCH CH340 variant in the PX-41CX
 
 # How long the port may stay quiet after `EOF` before the dump is taken as
 # complete, and after the M: line when no `EOF` came.
@@ -89,16 +88,16 @@ def find_port(explicit: Optional[str] = None) -> Optional[str]:
     """The calculator's port if it is there now, else None: `explicit` if
     that exists, or the first port with the PX-41CX's USB ID."""
     if explicit:
+        # Windows' COMn names pass too: os.path.exists("COM3") is true
+        # while COM3 is there (checked on Windows 11, #106).
         return explicit if os.path.exists(explicit) else None
-    for port in list_ports.comports():
-        if (port.vid, port.pid) == PX41_USB_ID:
-            return port.device
-    return None
+    matches = ports_with_id(PX41_USB_ID)
+    return matches[0] if matches else None
 
 
 def available_ports() -> List[str]:
     """Every serial port on the computer, for choosing one by hand."""
-    return sorted(port.device for port in list_ports.comports())
+    return all_ports()
 
 
 def open_port(path: str):
